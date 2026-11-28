@@ -1,6 +1,6 @@
 import { Plugin } from "@opencode/plugin"
 import { readFile } from "node:fs/promises"
-import { hostname } from "node:os"
+import { hostname, userInfo } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -83,8 +83,7 @@ async function send(
 ): Promise<void> {
   const content = [
     `<@${settings.mention_user_id}> OpenCode の回答が完了した。`,
-    `マシン: ${truncate(hostname(), 128)}`,
-    `作業場所: ${truncate(cwd, 300)}`,
+    truncate(`${userInfo().username}@${hostname()}:${cwd}`, 400),
     `セッション: ${truncate(title, 160)}`,
     `所要時間: ${Math.floor(elapsed / 60)} 分 ${Math.floor(elapsed % 60)} 秒`,
     "",

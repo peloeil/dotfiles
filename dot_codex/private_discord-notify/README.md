@@ -3,8 +3,8 @@
 既定では 600 秒以上かかった回答の完了時に、指定ユーザーをメンションして通知する。
 所要時間にはコマンド実行や承認待ちも含む。しきい値に達した時点では投稿しない。
 
-Python 3.11 以上と、`UserPromptSubmit` / `Interrupt` / `notify` に対応した
-Codex CLI が必要。追加の Python パッケージは不要。
+uv（mise で導入）と、`UserPromptSubmit` / `Interrupt` / `notify` に対応した
+Codex CLI が必要。Python 本体は uv が用意し、追加の Python パッケージは不要。
 
 ## 設定する
 
@@ -18,7 +18,7 @@ Codex も同じファイルを読む。Codex 側に `config.json` は置かな�
 設定後、インストーラーで Codex に登録する。
 
 ```sh
-python3 "$HOME/.codex/discord-notify/install.py"
+uv run --script "$HOME/.codex/discord-notify/install.py"
 ```
 
 登録後は Codex を再起動し、`/hooks` でこのディレクトリの `notify.py` を
@@ -56,7 +56,7 @@ chezmoi の after script は `run_onchange` で、初回または前回成功時
 実際の Discord へ送らずに検証する:
 
 ```sh
-python3 -m unittest discover -s "$HOME/.codex/discord-notify" -p 'test_*.py' -v
+uv run --no-project python -m unittest discover -s "$HOME/.codex/discord-notify" -p 'test_*.py' -v
 ```
 
 仕様: [Codex hooks](https://developers.openai.com/ja-JP/docs/hooks)、

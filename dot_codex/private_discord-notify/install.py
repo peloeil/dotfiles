@@ -1,4 +1,7 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.11"
+# ///
 """Register the notifier in this machine's Codex user configuration."""
 
 import json
@@ -10,6 +13,13 @@ import tomllib
 from pathlib import Path
 
 import notify
+
+# Codex runs hooks without the shell's mise activation, so use the shim by its path.
+UV = str(Path.home() / ".local/share/mise/shims/uv")
+
+
+def command(root: Path, mode: str) -> list[str]:
+    return [UV, "run", "--quiet", "--script", str(root / "notify.py"), mode]
 
 
 def write_with_backup(path: Path, content: str) -> None:
@@ -30,7 +40,7 @@ def install(codex_dir: Path, root: Path = notify.ROOT) -> None:
     config_path = codex_dir / "config.toml"
     text = config_path.read_text(encoding="utf-8") if config_path.exists() else ""
     config = tomllib.loads(text)
-    notify_command = ["python3", str(root / "notify.py"), "complete"]
+    notify_command = command(root, "complete")
     if "notify" in config and config["notify"] != notify_command:
         raise ValueError("An existing notify command is configured; keep it intact.")
     hooks_config = config.get("hooks", {})
@@ -50,14 +60,20 @@ def install(codex_dir: Path, root: Path = notify.ROOT) -> None:
             "hooks": [
                 {
                     "type": "command",
-                    "command": shlex.join(["python3", str(root / "notify.py"), mode]),
+                    "command": shlex.join(command(root, mode)),
                     "timeout": timeout,
                 }
             ]
         }
         handlers = hooks.setdefault("hooks", {}).setdefault(event, [])
-        if handler not in handlers:
-            handlers.append(handler)
+        # Appending alone would leave a hook registered with an older command, such as
+        # python3 notify.py, and every event would then be sent twice.
+        handlers[:] = [
+            h
+            for h in handlers
+            if not any(str(root / "notify.py") in hook.get("command", "") for hook in h.get("hooks", []))
+        ]
+        handlers.append(handler)
     if "notify" not in config:
         text = f"notify = {json.dumps(notify_command)}\n\n{text}"
     tomllib.loads(text)

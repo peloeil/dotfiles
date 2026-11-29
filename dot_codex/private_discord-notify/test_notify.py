@@ -248,8 +248,11 @@ class InstallTests(NotificationTestCase):
             json.dumps({"hooks": {"SessionStart": [self.other_hook]}})
         )
 
+    def command(self, mode: str) -> list[str]:
+        return [install.UV, "run", "--quiet", "--script", str(self.root / "notify.py"), mode]
+
     def hook(self, mode: str, timeout: int) -> dict:
-        command = shlex.join(["python3", str(self.root / "notify.py"), mode])
+        command = shlex.join(self.command(mode))
         return {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
 
     def installed_hooks(self) -> dict:
@@ -257,7 +260,7 @@ class InstallTests(NotificationTestCase):
 
     def test_install_prepends_notify_command_to_the_existing_config(self) -> None:
         install.install(self.codex_dir, self.root)
-        command = json.dumps(["python3", str(self.root / "notify.py"), "complete"])
+        command = json.dumps(self.command("complete"))
         self.assertEqual(
             self.config_path.read_text(), f"notify = {command}\n\n{self.original_config}"
         )
@@ -276,6 +279,17 @@ class InstallTests(NotificationTestCase):
         hooks = self.installed_hooks()
         self.assertEqual(hooks["UserPromptSubmit"], [self.hook("start", 5)])
         self.assertEqual(hooks["Interrupt"], [self.hook("interrupt", 3)])
+
+    def test_install_replaces_hooks_registered_with_an_older_command(self) -> None:
+        old = shlex.join(["python3", str(self.root / "notify.py"), "start"])
+        self.hooks_path.write_text(json.dumps({"hooks": {
+            "SessionStart": [self.other_hook],
+            "UserPromptSubmit": [{"hooks": [{"type": "command", "command": old, "timeout": 5}]}],
+        }}))
+        install.install(self.codex_dir, self.root)
+        hooks = self.installed_hooks()
+        self.assertEqual(hooks["UserPromptSubmit"], [self.hook("start", 5)])
+        self.assertEqual(hooks["SessionStart"], [self.other_hook])
 
     def test_install_twice_changes_nothing(self) -> None:
         install.install(self.codex_dir, self.root)

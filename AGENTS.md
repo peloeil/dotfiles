@@ -34,9 +34,9 @@
 | --- | --- |
 | 文書・スキル | `git diff --check` と差分確認。記載したパス・コマンド・挙動を実装と照合する |
 | 配置する設定・削除対象 | `chezmoi diff`、`chezmoi apply --dry-run` で対象と展開結果を確認する |
-| テンプレート・導入処理 | `python3 tests/check_setup.py`。スクリプトは展開後の構文と再実行条件も確認する |
-| Neovim の設定 | `python3 tests/nvim_bench.py`。起動時の出力（エラー）がないことと、`nvim-next`・`nvim`・`--clean` の起動時間を比べる |
-| Discord 通知のコード | `python3 -m unittest discover -s dot_codex/private_discord-notify -p 'test_*.py'` |
+| テンプレート・導入処理 | `uv run tests/check_setup.py`。スクリプトは展開後の構文と再実行条件も確認する |
+| Neovim の設定 | `uv run tests/nvim_bench.py`。起動時の出力（エラー）がないことと、`nvim-next`・`nvim`・`--clean` の起動時間を比べる |
+| Discord 通知のコード | `uv run --no-project python -m unittest discover -s dot_codex/private_discord-notify -p 'test_*.py'` |
 | 環境を調べたいとき | `chezmoi doctor`。mise 関連は `mise doctor` |
 
 `tests/check_setup.py` は一時環境とモックを使い、実際のインストールやデスクトップの起動はしない。変更に必要な検証と、その変更に起因する失敗の修正・再検証まで進める。

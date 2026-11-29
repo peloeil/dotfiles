@@ -1,6 +1,9 @@
+# /// script
+# requires-python = ">=3.11"
+# ///
 """Compare Neovim startup time across configs and fail if any config prints errors.
 
-Usage: python3 tests/nvim_bench.py [--runs N] [--file PATH] [CONFIG ...]
+Usage: uv run tests/nvim_bench.py [--runs N] [--file PATH] [CONFIG ...]
 CONFIG is an NVIM_APPNAME, or "clean" for `nvim --clean`.
 """
 

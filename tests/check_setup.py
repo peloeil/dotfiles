@@ -1,3 +1,6 @@
+# /// script
+# requires-python = ">=3.11"
+# ///
 """Guard against silent or destructive setup failures in an isolated home."""
 
 import json

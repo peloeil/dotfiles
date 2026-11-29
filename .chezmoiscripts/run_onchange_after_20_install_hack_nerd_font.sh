@@ -33,8 +33,8 @@ if command -v unzip >/dev/null 2>&1; then
   unzip -q "$zip_path" -d "$tmp_dir"
 elif command -v bsdtar >/dev/null 2>&1; then
   bsdtar -xf "$zip_path" -C "$tmp_dir"
-elif command -v python3 >/dev/null 2>&1; then
-  python3 - "$zip_path" "$tmp_dir" <<'PY'
+elif uv_path="$("$HOME/.local/bin/mise" which uv 2>/dev/null)"; then
+  "$uv_path" run --quiet --no-project python - "$zip_path" "$tmp_dir" <<'PY'
 import sys
 import zipfile
 from pathlib import Path

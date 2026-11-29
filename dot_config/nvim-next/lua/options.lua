@@ -22,4 +22,7 @@ vim.opt.winblend = 20
 vim.opt.pumblend = 20
 
 vim.opt.undofile = true
+-- on のままだと、:w と終了時の ShaDa の保存のたびに btrfs の fsync で約6ms 待つ。
+-- off で失いうるのは、電源断や OS の異常終了の直前の書き込みだけ
+vim.opt.fsync = false
 vim.opt.wildignorecase = true

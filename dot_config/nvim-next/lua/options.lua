@@ -1,3 +1,5 @@
+vim.g.mapleader = " "
+
 -- 既定では .h を C++ と判定する
 vim.filetype.add({ extension = { h = "c" } })
 

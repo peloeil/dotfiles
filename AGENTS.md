@@ -37,7 +37,7 @@
 | テンプレート・導入処理 | `uv run tests/check_setup.py`。スクリプトは展開後の構文と再実行条件も確認する |
 | Neovim の設定 | `uv run tests/nvim_bench.py`。起動時の出力（エラー）がないことと、`nvim-next`・`nvim`・`--clean` の起動時間を比べる |
 | nvim-next の速さに関わる変更 | `uv run tests/nvim_perf.py profile` で時間の内訳を見て、`ab --rev HEAD` で変更前と比べる。差は信頼区間で判断し、操作を始めるまでの時間は `--tui` で測る |
-| Discord 通知のコード | `uv run --no-project python -m unittest discover -s dot_codex/private_discord-notify -p 'test_*.py'` |
+| Discord 通知のコード | Codex は `uv run --no-project python -m unittest discover -s dot_codex/private_discord-notify -p 'test_*.py'`、OpenCode は `node --test dot_config/opencode/plugins/discord-notify/` |
 | 環境を調べたいとき | `chezmoi doctor`。mise 関連は `mise doctor` |
 
 `tests/check_setup.py` は一時環境とモックを使い、実際のインストールやデスクトップの起動はしない。変更に必要な検証と、その変更に起因する失敗の修正・再検証まで進める。

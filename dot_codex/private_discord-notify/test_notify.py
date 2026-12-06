@@ -2,6 +2,7 @@ import io
 import json
 import os
 import shlex
+import subprocess
 import tempfile
 import unittest
 from email.message import Message
@@ -29,7 +30,7 @@ class NotificationTestCase(unittest.TestCase):
             "bot_token": "test-secret",
             "channel_id": "123",
             "mention_user_id": "456",
-            "threshold_seconds": 300,
+            "delete_after_seconds": 60,
         }
         (self.root / "config.json").write_text(json.dumps(self.config))
         self.start = {"session_id": "session-a", "turn_id": "turn-a"}
@@ -46,6 +47,11 @@ class NotificationTestCase(unittest.TestCase):
         network = patch("notify.urlopen")
         self.network = network.start()
         self.addCleanup(network.stop)
+        response = self.network.return_value.__enter__.return_value
+        response.read.return_value = b'{"id": "999"}'
+        spawn = patch("notify.subprocess.Popen")
+        self.spawn = spawn.start()
+        self.addCleanup(spawn.stop)
 
     def advance(self, seconds: float) -> None:
         self.clock.return_value += int(seconds * 1_000_000_000)
@@ -59,17 +65,9 @@ class NotificationTestCase(unittest.TestCase):
         return json.loads(self.network.call_args.args[0].data)
 
 
-class ThresholdTests(NotificationTestCase):
-    def test_turn_shorter_than_threshold_does_not_notify(self) -> None:
-        self.run_turn(299.999)
-        self.network.assert_not_called()
-
-    def test_turn_exactly_at_threshold_notifies(self) -> None:
-        self.run_turn(300)
-        self.network.assert_called_once()
-
-    def test_turn_over_threshold_notifies(self) -> None:
-        self.run_turn(301)
+class TurnTests(NotificationTestCase):
+    def test_short_turn_notifies(self) -> None:
+        self.run_turn(0)
         self.network.assert_called_once()
 
     def test_duplicate_completion_notifies_once(self) -> None:
@@ -83,9 +81,9 @@ class ThresholdTests(NotificationTestCase):
         notify.handle("start", self.start, self.root)
         self.advance(200)
         notify.handle("complete", self.complete, self.root)
-        self.network.assert_called_once()
+        self.assertIn("所要時間: 10 分 0 秒", self.sent_payload()["content"])
 
-    def test_concurrent_sessions_and_turns_are_independent(self) -> None:
+    def test_concurrent_sessions_and_turns_are_timed_independently(self) -> None:
         notify.handle("start", self.start, self.root)
         self.advance(400)
         for event in (
@@ -95,9 +93,11 @@ class ThresholdTests(NotificationTestCase):
             notify.handle("start", event, self.root)
         self.advance(200)
         notify.handle("complete", self.complete, self.root)
+        self.assertIn("所要時間: 10 分 0 秒", self.sent_payload()["content"])
         for fields in ({"thread-id": "session-b"}, {"turn-id": "turn-b"}):
             notify.handle("complete", self.complete | fields, self.root)
-        self.network.assert_called_once()
+            self.assertIn("所要時間: 3 分 20 秒", self.sent_payload()["content"])
+        self.assertEqual(self.network.call_count, 3)
 
     def test_completion_without_start_does_not_notify(self) -> None:
         notify.handle("complete", self.complete, self.root)
@@ -122,11 +122,18 @@ class MessageTests(NotificationTestCase):
         self.assertTrue(payload["content"].startswith("<@456>"))
         self.assertEqual(payload["allowed_mentions"], {"parse": [], "users": ["456"]})
 
-    def test_notification_shows_cwd_and_only_the_latest_prompt(self) -> None:
+    def test_notification_shows_where_the_turn_ran_as_user_at_host_path(self) -> None:
+        with patch("notify.pwd.getpwuid") as user, patch(
+            "notify.socket.gethostname", return_value="helium"
+        ):
+            user.return_value.pw_name = "alice"
+            self.run_turn(600)
+        self.assertIn("\nalice@helium:/workspace/project\n", self.sent_payload()["content"])
+
+    def test_notification_shows_only_the_latest_prompt(self) -> None:
         self.run_turn(600)
         content = self.sent_payload()["content"]
-        self.assertIn("/workspace/project", content)
-        self.assertIn("直前のプロンプト:\n直前の指示", content)
+        self.assertIn("直前のプロンプト:\n```\n直前の指示\n```", content)
         self.assertNotIn("最初の指示", content)
 
     def test_notification_is_posted_to_the_channel_with_the_bot_token(self) -> None:
@@ -143,11 +150,16 @@ class MessageTests(NotificationTestCase):
         self.run_turn(600)
         self.assertNotIn("test-secret", self.sent_payload()["content"])
 
-    def test_long_prompt_is_truncated_without_expanding_mentions(self) -> None:
+    def test_prompt_with_backticks_cannot_close_the_code_block(self) -> None:
+        self.run_turn(600, **{"input-messages": ["before\n`````\nafter"]})
+        content = self.sent_payload()["content"]
+        self.assertTrue(content.endswith("\n``````\nbefore\n`````\nafter\n``````"))
+
+    def test_long_prompt_is_truncated_inside_the_code_block(self) -> None:
         self.run_turn(600, **{"input-messages": ["@everyone <@789> " + "😀" * 3000]})
         payload = self.sent_payload()
         self.assertLessEqual(len(payload["content"].encode("utf-16-le")) // 2, 2000)
-        self.assertTrue(payload["content"].endswith("…"))
+        self.assertTrue(payload["content"].endswith("…\n```"))
         self.assertIn("@everyone <@789>", payload["content"])
         self.assertEqual(payload["allowed_mentions"], {"parse": [], "users": ["456"]})
 
@@ -187,13 +199,13 @@ class SettingsTests(NotificationTestCase):
             Path("~/.config/opencode/plugins/discord-notify/config.json").expanduser(),
         )
 
-    def test_config_rejects_invalid_ids_threshold_and_token(self) -> None:
+    def test_config_rejects_invalid_ids_delay_and_token(self) -> None:
         for key, value in (
             ("channel_id", "../123"),
             ("mention_user_id", "@everyone"),
             ("mention_user_id", "１２３"),
-            ("threshold_seconds", True),
-            ("threshold_seconds", -1),
+            ("delete_after_seconds", True),
+            ("delete_after_seconds", -1),
             ("bot_token", "secret\nheader"),
         ):
             with self.subTest(key=key, value=value):
@@ -202,6 +214,58 @@ class SettingsTests(NotificationTestCase):
                 )
                 with self.assertRaises(ValueError):
                     notify.load_settings()
+
+
+class DeletionTests(NotificationTestCase):
+    def run_spawned_deleter(self) -> None:
+        command = self.spawn.call_args.args[0]
+        self.assertEqual(Path(command[1]), Path(notify.__file__).resolve())
+        with patch("notify.time.sleep"):
+            notify.main(command[2:], self.root)
+
+    def test_posted_message_is_deleted_by_the_spawned_process(self) -> None:
+        self.run_turn(0)
+        self.run_spawned_deleter()
+        request = self.network.call_args.args[0]
+        self.assertEqual(request.get_method(), "DELETE")
+        self.assertEqual(
+            request.full_url, "https://discord.com/api/v10/channels/123/messages/999"
+        )
+
+    def test_deleter_does_not_keep_codex_waiting(self) -> None:
+        # Codex waits for EOF on notify's output, so the waiting process must not inherit it.
+        self.run_turn(0)
+        options = self.spawn.call_args.kwargs
+        self.assertTrue(options["start_new_session"])
+        for stream in ("stdin", "stdout", "stderr"):
+            self.assertEqual(options[stream], subprocess.DEVNULL)
+
+    def test_failed_post_schedules_no_deletion(self) -> None:
+        self.network.side_effect = HTTPError(
+            "https://discord.com", 403, "Forbidden", Message(), None
+        )
+        notify.main(["complete", json.dumps(self.complete)], self.root)
+        self.spawn.assert_not_called()
+
+    def test_deletion_waits_the_configured_delay(self) -> None:
+        with patch("notify.time.sleep") as sleep:
+            notify.main(["delete", "999"], self.root)
+        sleep.assert_called_once_with(60)
+
+    def test_message_already_deleted_by_hand_is_not_reported(self) -> None:
+        self.network.side_effect = HTTPError(
+            "https://discord.com", 404, "Not Found", Message(), None
+        )
+        with patch("notify.time.sleep"), patch(
+            "notify.sys.stderr", new_callable=io.StringIO
+        ) as stderr:
+            notify.main(["delete", "999"], self.root)
+        self.assertEqual(stderr.getvalue(), "")
+
+    def test_non_numeric_message_id_is_not_sent_to_discord(self) -> None:
+        with patch("notify.time.sleep"), patch("notify.sys.stderr", new_callable=io.StringIO):
+            notify.main(["delete", "../999"], self.root)
+        self.network.assert_not_called()
 
 
 class DeliveryFailureTests(NotificationTestCase):

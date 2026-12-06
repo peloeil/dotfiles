@@ -1,17 +1,10 @@
 import { Plugin } from "@opencode/plugin"
 import { readFile } from "node:fs/promises"
-import { hostname, userInfo } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { lastPrompt, parseSettings, remove, send, type Settings } from "./message.ts"
 
 const configFile = path.join(path.dirname(fileURLToPath(import.meta.url)), "config.json")
-
-type Settings = {
-  readonly bot_token: string
-  readonly channel_id: string
-  readonly mention_user_id: string
-  readonly threshold_seconds: number
-}
 
 // The public stream frames every event as { type, created, data }.
 type ServerEvent = {
@@ -22,31 +15,6 @@ type ServerEvent = {
 
 const started = new Map<string, number>()
 let configMissing = false
-
-function snowflake(record: Record<string, unknown>, key: string): string {
-  const value = record[key]
-  if (typeof value !== "string" || !/^\d{1,20}$/.test(value) || !(0n < BigInt(value) && BigInt(value) < 2n ** 64n))
-    throw new Error(`${key} must be a Discord snowflake ID`)
-  return value
-}
-
-function parseSettings(text: string): Settings {
-  const data: unknown = JSON.parse(text)
-  if (typeof data !== "object" || data === null) throw new Error("config.json must contain an object")
-  const record = data as Record<string, unknown>
-  const token = record.bot_token
-  if (typeof token !== "string" || !token.trim() || /\s/.test(token))
-    throw new Error("bot_token must be a nonempty string without whitespace")
-  const threshold = record.threshold_seconds ?? 600
-  if (!Number.isInteger(threshold) || (threshold as number) <= 0)
-    throw new Error("threshold_seconds must be a positive integer")
-  return {
-    bot_token: token,
-    channel_id: snowflake(record, "channel_id"),
-    mention_user_id: snowflake(record, "mention_user_id"),
-    threshold_seconds: threshold as number,
-  }
-}
 
 async function loadSettings(): Promise<Settings | undefined> {
   try {
@@ -61,50 +29,16 @@ async function loadSettings(): Promise<Settings | undefined> {
   }
 }
 
-function truncate(text: string, limit: number): string {
-  const points = Array.from(text)
-  return points.length <= limit ? text : points.slice(0, limit - 1).join("") + "…"
-}
-
-function lastPrompt(messages: readonly { readonly type?: string; readonly text?: unknown }[]): string {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.type === "user" && typeof message.text === "string" && message.text.trim()) return message.text
-  }
-  return "テキストなし"
-}
-
-async function send(
-  settings: Settings,
-  cwd: string,
-  title: string,
-  elapsed: number,
-  prompt: string,
-): Promise<void> {
-  const content = [
-    `<@${settings.mention_user_id}> OpenCode の回答が完了した。`,
-    truncate(`${userInfo().username}@${hostname()}:${cwd}`, 400),
-    `セッション: ${truncate(title, 160)}`,
-    `所要時間: ${Math.floor(elapsed / 60)} 分 ${Math.floor(elapsed % 60)} 秒`,
-    "",
-    "直前のプロンプト:",
-    prompt,
-  ].join("\n")
-  const response = await fetch(`https://discord.com/api/v10/channels/${settings.channel_id}/messages`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bot ${settings.bot_token}`,
-      "Content-Type": "application/json; charset=utf-8",
-      "User-Agent": "OpenCodeDiscordNotify/1.0",
-    },
-    body: JSON.stringify({
-      content: truncate(content, 2000),
-      allowed_mentions: { parse: [], users: [settings.mention_user_id] },
-    }),
-    signal: AbortSignal.timeout(10_000),
-  })
-  if (!response.ok) throw new Error(`Discord returned HTTP ${response.status}`)
-  await response.body?.cancel()
+function scheduleRemoval(settings: Settings, messageID: string): void {
+  // Timers live in this process only: a message whose OpenCode exits first stays. A persistent
+  // queue would outlive restarts, but leftover notifications are harmless enough not to justify it.
+  const timer = setTimeout(() => {
+    remove(settings, messageID).catch((error) => {
+      console.error(`OpenCode Discord notification deletion failed: ${error}`)
+    })
+  }, settings.delete_after_seconds * 1000)
+  // A pending deletion must not keep OpenCode from exiting.
+  timer.unref?.()
 }
 
 export default Plugin.define({
@@ -132,7 +66,6 @@ export default Plugin.define({
                 const settings = await loadSettings()
                 if (!settings) return
                 const elapsed = (event.created - start) / 1000
-                if (elapsed < settings.threshold_seconds) return
                 const session = await ctx.session.get({ sessionID })
                 // Subagent sessions are part of the parent answer; only the session the user drives notifies.
                 if (session.parentID) return
@@ -140,7 +73,14 @@ export default Plugin.define({
                 // location. The session's location picks the one notifier; dedupe would need shared state.
                 if (session.location.directory !== ctx.location.directory) return
                 const messages = await ctx.session.context({ sessionID })
-                await send(settings, session.location.directory, session.title ?? sessionID, elapsed, lastPrompt(messages))
+                const messageID = await send(
+                  settings,
+                  session.location.directory,
+                  session.title ?? sessionID,
+                  elapsed,
+                  lastPrompt(messages),
+                )
+                scheduleRemoval(settings, messageID)
               })().catch((error) => {
                 console.error(`OpenCode Discord notification failed: ${error}`)
               })

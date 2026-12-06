@@ -1,7 +1,8 @@
 # Codex の Discord 完了通知
 
-既定では 600 秒以上かかった回答の完了時に、指定ユーザーをメンションして通知する。
-所要時間にはコマンド実行や承認待ちも含む。しきい値に達した時点では投稿しない。
+回答の完了時に所要時間に関わらず指定ユーザーをメンションして通知し、
+既定では 600 秒後にその通知を削除する。
+所要時間にはコマンド実行や承認待ちも含む。
 
 uv（mise で導入）と、`UserPromptSubmit` / `Interrupt` / `notify` に対応した
 Codex CLI が必要。Python 本体は uv が用意し、追加の Python パッケージは不要。
@@ -11,7 +12,7 @@ Codex CLI が必要。Python 本体は uv が用意し、追加の Python パッ
 通知の設定は OpenCode 側の
 `~/.config/opencode/plugins/discord-notify/config.json` に1か所だけ置き、
 Codex も同じファイルを読む。Codex 側に `config.json` は置かない。
-設定項目と作成手順、共通の通知仕様（しきい値・送信制限・タイムアウト等）は
+設定項目と作成手順、共通の通知仕様（削除までの時間・送信制限・タイムアウト等）は
 [OpenCode の通知 README](../../dot_config/opencode/plugins/discord-notify/README.md)
 （配布先: `~/.config/opencode/plugins/discord-notify/README.md`）を参照する。
 
@@ -42,7 +43,9 @@ chezmoi の after script は `run_onchange` で、初回または前回成功時
 ## 動作と検証
 
 `UserPromptSubmit` で会話 ID とターン ID ごとに開始時刻を記録し、
-`notify` の `agent-turn-complete` で経過時間を判定して Discord REST API に投稿する。
+`notify` の `agent-turn-complete` で経過時間を求めて Discord REST API に投稿する。
+投稿後、Codex から切り離したプロセスが `delete_after_seconds` 秒待って同じメッセージを削除する。
+削除前にマシンを止めると通知は残る。削除の失敗はどこにも記録しない。
 同じターンへの追加入力で開始時刻をリセットしない。
 中断時は記録を削除し、完了イベントの重複でも再通知しない。
 設定前から実行中だった回答は、開始時刻がないため通知しない。

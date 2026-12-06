@@ -2,5 +2,5 @@
   "bot_token": "",
   "channel_id": "",
   "mention_user_id": "",
-  "threshold_seconds": 600
+  "delete_after_seconds": 600
 }

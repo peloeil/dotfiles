@@ -5,6 +5,13 @@ vim.g.everforest_better_performance = 1
 -- transparent_background = 2 でもフロート、カーソル行、補完ポップアップ、タブラインには背景色が残る。
 -- :colorscheme の直後に1回消すだけでは、読み直したときに戻るので autocmd にする
 local function clear_backgrounds()
+    -- mini.pick と mini.files の現在行は CursorLine にリンクしていて、背景を消すと見えなくなる。
+    -- 文字色だけでも見づらいので、背景を消す前の PmenuSel（明るい背景に暗い文字）をそのまま使う
+    local current = vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false }) --[[@as vim.api.keyset.highlight]]
+    for _, name in ipairs({ "MiniPickMatchCurrent", "MiniFilesCursorLine" }) do
+        vim.api.nvim_set_hl(0, name, current)
+    end
+
     -- PmenuThumb はスクロールバーのつまみを背景色だけで描くので、消すと見えなくなる
     local groups = {
         "NormalFloat",

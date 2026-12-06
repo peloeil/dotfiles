@@ -79,8 +79,7 @@ local function show_git_status(buf)
 end
 
 local function setup()
-    vim.pack.add({ { src = "https://github.com/nvim-mini/mini.nvim", version = "stable" } })
-    require("mini.icons").setup()
+    require("mini_nvim")()
     require("mini.files").setup({ mappings = { go_in = "L", go_in_plus = "l" } })
 
     local group = vim.api.nvim_create_augroup("__filer", { clear = true })

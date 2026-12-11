@@ -53,6 +53,7 @@ SCENARIOS = {
     "none": (None, None, b"NVIM v"),
     "markdown": ("t.md", "# zzmarker\n\nSome text.\n", b"zzmarker"),
     "lua": ("t.lua", "-- zzmarker\nlocal t = {}\nprint(t)\n", b"zzmarker"),
+    "python": ("t.py", "# zzmarker\nimport os\nprint(os)\n", b"zzmarker"),
 }
 ENTRY = re.compile(r"\s*[\d.]+\s+[\d.]+\s+([\d.]+): (.*)")
 PHASE = re.compile(r"\s*[\d.]+\s+([\d.]+): (.*)")

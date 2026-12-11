@@ -1,5 +1,13 @@
 vim.g.mapleader = " "
 
+-- provider は Python などで書かれた remote plugin を動かす仕組みで、使っていない。
+-- has('python3') などが呼ばれるたびに、ホストになれる実行ファイルを起動して探し、終わるまで止まる。
+-- python の ftplugin が呼ぶので、そのセッションで最初に .py を開くと約44ms 止まっていた
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_ruby_provider = 0
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_node_provider = 0
+
 -- 既定では .h を C++ と判定する。vim.filetype.add は vim.filetype を読み込み、
 -- ファイルを開かない起動でも約1ms かかるので、判定が参照する変数で指定する
 vim.g.filetype_h = "c"

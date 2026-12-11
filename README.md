@@ -16,7 +16,7 @@ sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init peloe
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-初期質問では `desktop`（既定 `true`）、`denopsSharedServer`（既定 `false`）、`zennPreview`（既定 `false`）、Git の通常/研究用メール、研究用ディレクトリ（既定 `~/workspace/university/laboratory/research/`）、名前を `~/.config/chezmoi/chezmoi.toml` に保存する。研究用ディレクトリ配下では研究用メールへ自動で切り替わる。
+初期質問では `desktop`（既定 `true`）、`zennPreview`（既定 `false`）、Git の通常/研究用メール、研究用ディレクトリ（既定 `~/workspace/university/laboratory/research/`）、名前を `~/.config/chezmoi/chezmoi.toml` に保存する。研究用ディレクトリ配下では研究用メールへ自動で切り替わる。
 
 デスクトップなしで始める場合は `init peloeil` の後ろに `--promptBool 'Install desktop environment=false'` を付ける。
 
@@ -48,7 +48,6 @@ chezmoi apply
 `chezmoi edit-config` の `[data]` を変えて `chezmoi apply` する。
 
 - **`desktop`**: `true` → `false` に変えても、導入済みパッケージや除外した設定ファイルは自動では消さない。
-- **`denopsSharedServer`**: `true` で `denops-shared-server.service` を起動し、Neovim 間で Denops を使い回す（systemd user manager が必要）。接続先は `127.0.0.1:32123`（`denopsServerPort` で変更可）。認証がないため共有マシンでは無効のまま使う。
 - **`zennPreview`**: `true` で `zenn-preview.service`（`:8000` で `articles/`）と `zenn-notes.service`（`:8001` で `notes/`）を Tailscale IPv4 で待ち受ける（systemd user manager が必要）。事前に `~/workspace/zenn` で `npm ci` と Tailscale 接続を済ませる。ログアウト中も動かす場合は `sudo loginctl enable-linger "$USER"` を実行する。
 
 ## AI 設定の運用メモ

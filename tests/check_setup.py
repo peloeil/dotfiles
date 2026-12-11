@@ -69,8 +69,6 @@ class SetupTests(unittest.TestCase):
         self.data = {
             "chezmoi": {"homeDir": str(self.home), "os": "linux", "hostname": "test"},
             "desktop": True,
-            "denopsSharedServer": False,
-            "denopsServerPort": 32123,
             "zennPreview": False,
             "email": "personal@example.invalid",
             "researchEmail": "research@example.invalid",

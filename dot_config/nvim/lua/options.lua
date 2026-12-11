@@ -1,7 +1,8 @@
 vim.g.mapleader = " "
 
--- 既定では .h を C++ と判定する
-vim.filetype.add({ extension = { h = "c" } })
+-- 既定では .h を C++ と判定する。vim.filetype.add は vim.filetype を読み込み、
+-- ファイルを開かない起動でも約1ms かかるので、判定が参照する変数で指定する
+vim.g.filetype_h = "c"
 
 vim.opt.ignorecase = true
 vim.opt.smartcase = true

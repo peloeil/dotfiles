@@ -3,8 +3,8 @@
 local servers = {
     clangd = { "c", "c.doxygen", "cpp", "cpp.doxygen", "objc", "objcpp", "cuda" },
     lua_ls = { "lua" },
-    pyright = { "python" },
     rust_analyzer = { "rust" },
+    ty = { "python" },
     zls = { "zig", "zir" },
 }
 
@@ -29,6 +29,15 @@ local function setup()
                 check = {
                     command = "clippy",
                 },
+            },
+        },
+    })
+
+    -- PEP 723 のスクリプトは、uv で依存を入れた専用の環境で解析させる
+    vim.lsp.config("ty", {
+        init_options = {
+            experimental = {
+                useUv = "scripts",
             },
         },
     })

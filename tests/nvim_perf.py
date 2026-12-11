@@ -5,7 +5,7 @@
 
 Usage:
   uv run tests/nvim_perf.py profile [--runs N] [--scenario S ...]
-  uv run tests/nvim_perf.py ab [--runs N] [--scenario S ...] [--tui] [--separate-data]
+  uv run tests/nvim_perf.py ab [--runs N] [--scenario S ...] [--tui]
                                 [--rev REV ...] [--cmd EX ...]
 
 profile  Self time of each sourced script and require() from --startuptime, mean with
@@ -18,11 +18,12 @@ ab       Runs the working tree and every variant once per round in random order,
                        undo what init.lua sets later; compare against a --rev for that
            --tui       measure in a real TUI on a pseudo-terminal: when the file is drawn,
                        and when a key pressed at that moment has been handled
-           --separate-data  give each variant its own copy of the plugin directory, for
-                       plugins that create or delete files depending on the config
 
 Scenario files are created in a temporary directory. ShaDa and caches go to a temporary
-copy as well, so measuring does not touch the editor's history.
+copy as well, so measuring does not touch the editor's history. Each variant gets its own
+copy of the data directory, because the config writes files there that depend on the
+config itself (the colorscheme compiled by mini.colors) and variants sharing one would
+delete each other's.
 """
 
 import argparse
@@ -85,15 +86,13 @@ class Variant:
         return env
 
 
-def prepare(work: Path, revs: list[str], cmds: list[str], separate_data: bool) -> list[Variant]:
+def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
     shada = HOME / ".local/state" / APPNAME / "shada/main.shada"
     if shada.exists():
         (work / "state" / APPNAME / "shada").mkdir(parents=True)
         shutil.copy(shada, work / "state" / APPNAME / "shada/main.shada")
 
     def data_home(name: str) -> Path:
-        if not separate_data:
-            return HOME / ".local/share"
         target = work / "data" / name / APPNAME
         shutil.copytree(HOME / ".local/share" / APPNAME, target, symlinks=True)
         return target.parent
@@ -222,7 +221,7 @@ def rounds(variants: list[Variant], runs: int, measure) -> dict[str, list[dict]]
 
 def profile(args, work: Path) -> None:
     clean = Variant("clean", work, work, [], clean=True)
-    variants = prepare(work, [], [], False)[:1] + [clean]
+    variants = prepare(work, [], [])[:1] + [clean]
     for scenario in args.scenario:
         files = scenario_args(work, scenario)
         for v in variants:
@@ -246,7 +245,7 @@ def profile(args, work: Path) -> None:
 def ab(args, work: Path) -> None:
     if not args.rev and not args.cmd:
         sys.exit("ab: give at least one --rev or --cmd")
-    variants = prepare(work, args.rev, args.cmd, args.separate_data)
+    variants = prepare(work, args.rev, args.cmd)
     for scenario in args.scenario:
         files = scenario_args(work, scenario)
         for v in variants:
@@ -281,7 +280,6 @@ def main() -> int:
     sub.choices["ab"].add_argument("--rev", action="append", default=[])
     sub.choices["ab"].add_argument("--cmd", action="append", default=[])
     sub.choices["ab"].add_argument("--tui", action="store_true")
-    sub.choices["ab"].add_argument("--separate-data", action="store_true")
     args = parser.parse_args()
     # Not /tmp: on tmpfs fsync costs nothing, which would hide the cost of writing ShaDa on exit.
     with tempfile.TemporaryDirectory(prefix="nvim-perf-", dir=HOME / ".cache") as tmp:

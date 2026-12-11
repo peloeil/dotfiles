@@ -20,6 +20,8 @@ vim.opt.sidescrolloff = 10
 vim.opt.list = true
 vim.opt.listchars = { tab = "|->", trail = "-" }
 vim.opt.fillchars:append({ eob = " " })
+-- フロートの背景を消しているので、枠がないと LSP のホバーなどが周りと見分けられない
+vim.opt.winborder = "single"
 vim.opt.winblend = 20
 vim.opt.pumblend = 20
 

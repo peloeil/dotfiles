@@ -91,6 +91,16 @@ local function setup()
             vim.wo[event.data.win_id].signcolumn = "yes"
         end,
     })
+    -- mappings の設定は1つの動作に1つのキーしか割り当てられないので、<CR> はバッファごとに足す
+    vim.api.nvim_create_autocmd("User", {
+        group = group,
+        pattern = "MiniFilesBufferCreate",
+        callback = function(event)
+            vim.keymap.set("n", "<CR>", function()
+                MiniFiles.go_in({ close_on_file = true })
+            end, { buffer = event.data.buf_id, desc = "Go in entry plus" })
+        end,
+    })
     vim.api.nvim_create_autocmd("User", {
         group = group,
         pattern = "MiniFilesBufferUpdate",

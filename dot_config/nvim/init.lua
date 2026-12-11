@@ -1,5 +1,6 @@
 vim.loader.enable()
 
+require("spawn")
 require("options")
 require("colorscheme")
 require("treesitter")

@@ -42,10 +42,46 @@ local function clear_backgrounds()
         end
     end
 end
+local group = vim.api.nvim_create_augroup("__transparent_highlights", { clear = true })
 vim.api.nvim_create_autocmd("ColorScheme", {
-    group = vim.api.nvim_create_augroup("__transparent_highlights", { clear = true }),
+    group = group,
+    pattern = "everforest",
     callback = clear_backgrounds,
 })
 
-vim.pack.add({ "https://github.com/sainnhe/everforest" })
-vim.cmd.colorscheme("everforest")
+-- everforest の Vim script を読むと約2.3ms かかる。mini.colors で書き出した Lua は約1ms で読めるので、
+-- 結果を書き出しておいて次から使う。この設定ファイルか Neovim の版が変われば名前が変わり、作り直される。
+-- everforest の更新は名前に表れないので、PackChanged で消す
+local colors_dir = vim.fs.joinpath(vim.fn.stdpath("data"), "site", "colors")
+local function remove_cached()
+    for _, path in ipairs(vim.fn.glob(vim.fs.joinpath(colors_dir, "everforest-*.lua"), false, true)) do
+        vim.fs.rm(path)
+    end
+end
+
+vim.api.nvim_create_autocmd("PackChanged", {
+    group = group,
+    callback = function(event)
+        if event.data.spec.name == "everforest" then
+            remove_cached()
+        end
+    end,
+})
+
+vim.pack.add({ "https://github.com/sainnhe/everforest" }, { load = function() end })
+
+-- 中身のハッシュ（vim.fn.sha256）や vim.version() はそれぞれ 1〜2ms かかるので、
+-- 設定ファイルの更新時刻とサイズ、版ごとに別のディレクトリになる $VIMRUNTIME の inode で見分ける
+local config = assert(vim.uv.fs_stat(debug.getinfo(1, "S").source:sub(2)))
+local runtime = assert(vim.uv.fs_stat(vim.env.VIMRUNTIME))
+local name = ("everforest-%d-%d-%d-%d"):format(config.mtime.sec, config.mtime.nsec, config.size, runtime.ino)
+
+if vim.uv.fs_stat(vim.fs.joinpath(colors_dir, name .. ".lua")) then
+    vim.cmd.colorscheme(name)
+else
+    vim.cmd.packadd("everforest")
+    vim.cmd.colorscheme("everforest")
+    remove_cached()
+    require("mini_nvim")()
+    require("mini.colors").get_colorscheme():write({ directory = colors_dir, name = name })
+end

@@ -1,30 +1,32 @@
-vim.filetype.add({
-    extension = {
-        h = "c",
-        hpp = "cpp",
-    },
-})
+vim.g.mapleader = " "
+
+-- 既定では .h を C++ と判定する
+vim.filetype.add({ extension = { h = "c" } })
 
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
 vim.opt.expandtab = true
-vim.opt.shiftround = true
 vim.opt.tabstop = 4
 vim.opt.shiftwidth = 4
 vim.opt.softtabstop = -1
-vim.opt.autoindent = true
-vim.opt.list = true
-vim.opt.listchars = { tab = "|->", trail = "-" }
+vim.opt.shiftround = true
 
 vim.opt.number = true
+vim.opt.cursorline = true
+vim.opt.wrap = false
 vim.opt.scrolloff = 5
 vim.opt.sidescrolloff = 10
-vim.opt.cursorline = true
+vim.opt.list = true
+vim.opt.listchars = { tab = "|->", trail = "-" }
 vim.opt.fillchars:append({ eob = " " })
-vim.opt.termguicolors = true
-vim.opt.undofile = true
-vim.opt.wrap = false
-vim.opt.wildignorecase = true
+-- フロートの背景を消しているので、枠がないと LSP のホバーなどが周りと見分けられない
+vim.opt.winborder = "single"
 vim.opt.winblend = 20
 vim.opt.pumblend = 20
+
+vim.opt.undofile = true
+-- on のままだと、:w と終了時の ShaDa の保存のたびに btrfs の fsync で約6ms 待つ。
+-- off で失いうるのは、電源断や OS の異常終了の直前の書き込みだけ
+vim.opt.fsync = false
+vim.opt.wildignorecase = true

@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Profile and A/B-test the startup of the nvim-next config.
+"""Profile and A/B-test the startup of the Neovim config.
 
 Usage:
   uv run tests/nvim_perf.py profile [--runs N] [--scenario S ...]
@@ -44,8 +44,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SOURCE = REPO / "dot_config/nvim-next"
-APPNAME = "nvim-next"
+SOURCE = REPO / "dot_config/nvim"
+APPNAME = "nvim"
 HOME = Path.home()
 # File to open, its content, and what the TUI waits for on screen (the intro screen when no file).
 SCENARIOS = {

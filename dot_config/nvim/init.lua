@@ -1,11 +1,11 @@
-if vim.loader then
-    vim.loader.enable()
-end
+vim.loader.enable()
 
-vim.g.mapleader = " "
-
-require("builtin_plugins")
 require("options")
-require("keymaps")
-require("dpp_setup")
-require("treesitter_setup")
+require("colorscheme")
+require("treesitter")
+require("lsp")
+require("completion")
+require("filer")
+require("picker")
+require("formatter")
+require("git")

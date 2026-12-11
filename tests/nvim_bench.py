@@ -46,8 +46,8 @@ def startup_ms(config: str, file: Path, log: Path) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=20)
-    parser.add_argument("--file", type=Path, default=REPO / "dot_config/nvim-next/init.lua")
-    parser.add_argument("configs", nargs="*", default=["nvim-next", "nvim", "clean"])
+    parser.add_argument("--file", type=Path, default=REPO / "dot_config/nvim/init.lua")
+    parser.add_argument("configs", nargs="*", default=["nvim", "clean"])
     args = parser.parse_args()
 
     failed = False

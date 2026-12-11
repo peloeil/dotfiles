@@ -1,16 +1,13 @@
 #!/bin/sh
 set -eu
 
-# Re-run this script whenever a managed Neovim plugin list changes.
-# ddc_toml_sha256={{ include "dot_config/nvim/toml/ddc.toml" | sha256sum }}
-# ddu_toml_sha256={{ include "dot_config/nvim/toml/ddu.toml" | sha256sum }}
-# dpp_toml_sha256={{ include "dot_config/nvim/toml/dpp.toml" | sha256sum }}
-# lazy_toml_sha256={{ include "dot_config/nvim/toml/lazy.toml" | sha256sum }}
-# no_lazy_toml_sha256={{ include "dot_config/nvim/toml/no_lazy.toml" | sha256sum }}
+# Re-run when the pinned plugin versions change.
+# nvim_pack_lock_sha256={{ include "dot_config/nvim/nvim-pack-lock.json" | sha256sum }}
 
 mise_path="{{ .chezmoi.homeDir }}/.local/bin/mise"
 
+# The first vim.pack.add() reads the lockfile and installs every plugin missing on disk.
+# Calling it before init.lua with confirm = false skips the prompt that would hang a headless run.
 "$mise_path" exec -- nvim --headless \
-    --cmd 'autocmd User Dpp:makeStatePost ++once call timer_start(0, {-> dpp#async_ext_action("installer", "install")})' \
-    --cmd 'autocmd User DenopsReady ++once execute "if !empty(dpp#get(\"denops.vim\")) && empty(dpp#check_files()) | call dpp#async_ext_action(\"installer\", \"install\") | endif"' \
-    --cmd 'autocmd User Dpp:ext:installer:updateDone ++once call timer_start(0, {-> execute(empty(dpp#sync_ext_action("installer", "getFailed")) ? "qall!" : "cquit")})'
+    --cmd 'lua vim.pack.add({}, { confirm = false })' \
+    +qa

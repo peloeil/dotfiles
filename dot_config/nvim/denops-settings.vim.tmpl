@@ -1,4 +1,0 @@
-" A fixed shared port can collide across users, so sharing is opt-in.
-{{ if .denopsSharedServer -}}
-let g:denops_server_addr = '127.0.0.1:{{ template "denops-port" . }}'
-{{ end -}}

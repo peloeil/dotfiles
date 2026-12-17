@@ -49,5 +49,15 @@
   },
   "plugins": [
     "@dietrichgebert/ponytail"
-  ]
+  ],
+  "share": "disabled",
+  // 要約はコンテキストが埋まったときだけ書く。先回りの要約は使われなくても利用量を消費する。
+  "compaction": {
+    "background": false
+  },
+  // 既定値が公開されていない実験機能なので、明示的に止めておく。
+  "experimental": {
+    "idle_compaction": false,
+    "home_memory": false
+  }
 }

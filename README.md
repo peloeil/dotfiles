@@ -54,5 +54,6 @@ chezmoi apply
 
 - 共通の応答方針と自作スキルは `dot_config/opencode/` 側だけを編集する（Codex / Claude Code / Antigravity CLI も同じ配置先を参照する）。
 - 外部から導入する plugin 本体・キャッシュ・認証情報は管理しない。更新は各ツールに任せる（OpenCode は起動時、Claude Code は `autoUpdate`、Codex は `codex plugin marketplace upgrade`）。
+- Claude Code は OpenCode 経由で使い、そのときは `~/.claude/settings.json` を読まない。送信を減らす環境変数（`DO_NOT_TRACK` など）は OpenCode サービスの環境に設定する（`run_onchange_after_32_configure_opencode_service_env.sh`）。
 - 外部スキルは `.chezmoiexternal.toml` で取得し、`chezmoi apply` 時に前回から 1 時間以上経っていれば更新を確認する（即時更新は `chezmoi -R apply ~/.config/opencode/skills`）。`natural-japanese` と `yomiyasu` は Gemini には不要なため `dot_gemini/config/skills.json.tmpl` の `exclude` で外している。
 - 承認省略は各ツールで揃えており、信頼できないプロジェクトでは個別に見直す。

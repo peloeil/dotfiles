@@ -1,5 +1,5 @@
 local function setup()
-    require("mini_nvim")()
+    require("mini_nvim")({ icons = true })
     -- builtin の files と grep は rg の引数を変えられず、そのままでは .chezmoiscripts のような
     -- 隠しファイルを探さない。rg の設定ファイルなら、どちらにも同じ条件が効く
     vim.env.RIPGREP_CONFIG_PATH = vim.fs.joinpath(vim.fn.stdpath("config"), "ripgreprc")

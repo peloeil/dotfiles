@@ -70,6 +70,16 @@ vim.api.nvim_create_autocmd("PackChanged", {
 
 vim.pack.add({ "https://github.com/sainnhe/everforest" }, { load = function() end })
 
+-- 普段は書き出した Lua だけで足りるので、everforest は読み込まない。
+-- :colorscheme everforest や 'background' の変更で本体が要るときだけ、直前に読み込む
+vim.api.nvim_create_autocmd("ColorSchemePre", {
+    group = group,
+    pattern = "everforest",
+    callback = function()
+        vim.cmd.packadd("everforest")
+    end,
+})
+
 -- 中身のハッシュ（vim.fn.sha256）や vim.version() はそれぞれ 1〜2ms かかるので、
 -- 設定ファイルの更新時刻とサイズ、版ごとに別のディレクトリになる $VIMRUNTIME の inode で見分ける
 local config = assert(vim.uv.fs_stat(debug.getinfo(1, "S").source:sub(2)))
@@ -79,7 +89,6 @@ local name = ("everforest-%d-%d-%d-%d"):format(config.mtime.sec, config.mtime.ns
 if vim.uv.fs_stat(vim.fs.joinpath(colors_dir, name .. ".lua")) then
     vim.cmd.colorscheme(name)
 else
-    vim.cmd.packadd("everforest")
     vim.cmd.colorscheme("everforest")
     remove_cached()
     require("mini_nvim")()

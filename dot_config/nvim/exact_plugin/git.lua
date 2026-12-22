@@ -7,7 +7,17 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWr
     once = true,
     callback = function()
         vim.cmd.packadd("gitsigns.nvim")
-        require("gitsigns").setup()
+        vim.api.nvim_set_hl(0, "GitSignsAddInline", { bg = "#003800" })
+        vim.api.nvim_set_hl(0, "GitSignsChangeInline", { bg = "#404000" })
+        vim.api.nvim_set_hl(0, "GitSignsDeleteInline", { bg = "#400000" })
+        local signs = { add = { text = "┃+" }, change = { text = "┃~" } }
+        require("gitsigns").setup({
+            signs = signs,
+            signs_staged = signs,
+            word_diff = true,
+            numhl = true,
+            current_line_blame = true,
+        })
     end,
 })
 

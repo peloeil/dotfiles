@@ -75,3 +75,11 @@ vim.api.nvim_create_autocmd("FileType", {
     once = true,
     callback = setup,
 })
+
+vim.keymap.set("n", "<leader>xx", function()
+    if vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 then
+        vim.cmd.lclose()
+    else
+        vim.diagnostic.setloclist()
+    end
+end)

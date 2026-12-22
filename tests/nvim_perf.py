@@ -103,8 +103,14 @@ def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
         path.mkdir(parents=True)
         return path
 
+    def deploy(home: Path) -> None:
+        # Neovim does not load exact_plugin/; chezmoi drops the attribute when it deploys the config.
+        for path in (home / APPNAME).glob("exact_*"):
+            path.rename(path.with_name(path.name.removeprefix("exact_")))
+
     base = config_home("work")
-    (base / APPNAME).symlink_to(SOURCE)
+    shutil.copytree(SOURCE, base / APPNAME)
+    deploy(base)
     variants = [Variant("work", base, data_home("work"), [])]
     for i, rev in enumerate(revs):
         home = config_home(f"rev{i}")
@@ -112,6 +118,7 @@ def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
         tree = f"{rev}:{SOURCE.relative_to(REPO)}"
         archive = subprocess.run(["git", "-C", str(REPO), "archive", tree], capture_output=True, check=True).stdout
         subprocess.run(["tar", "-x", "-C", str(home / APPNAME)], input=archive, check=True)
+        deploy(home)
         variants.append(Variant(f"rev {rev}", home, data_home(f"rev{i}"), []))
     for i, cmd in enumerate(cmds):
         variants.append(Variant(f"cmd {cmd}", base, data_home(f"cmd{i}"), ["--cmd", cmd]))

@@ -60,8 +60,7 @@ local function setup()
         end,
     })
 
-    -- FileType の中で呼ぶと、vim.lsp.enable が開いているバッファに FileType を送り直すので、
-    -- きっかけになったバッファでもサーバーが起動する
+    -- 開いているバッファには vim.lsp.enable が FileType を送り直すので、きっかけになったバッファでもサーバーが起動する
     vim.lsp.enable(vim.tbl_keys(servers))
 end
 
@@ -73,7 +72,15 @@ vim.api.nvim_create_autocmd("FileType", {
     group = vim.api.nvim_create_augroup("__lsp_lazy", { clear = true }),
     pattern = filetypes,
     once = true,
-    callback = setup,
+    callback = function()
+        -- 準備には5〜8ms かかるので、先にファイルを描画させる。
+        -- 起動が済む前に vim.lsp.enable を呼ぶと、開いてあるバッファのサーバーが起動しない
+        if vim.v.vim_did_enter == 1 then
+            vim.schedule(setup)
+        else
+            vim.api.nvim_create_autocmd("VimEnter", { once = true, callback = vim.schedule_wrap(setup) })
+        end
+    end,
 })
 
 vim.keymap.set("n", "<leader>xx", function()

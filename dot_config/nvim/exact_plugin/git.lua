@@ -5,7 +5,8 @@ vim.pack.add({ "https://github.com/lewis6991/gitsigns.nvim" }, { load = function
 vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWritePost" }, {
     group = vim.api.nvim_create_augroup("__gitsigns_lazy", { clear = true }),
     once = true,
-    callback = function()
+    -- 印は git の結果を待って後から出るので、読み込みを最初の描画の後に回しても見え方は変わらない
+    callback = vim.schedule_wrap(function()
         vim.cmd.packadd("gitsigns.nvim")
         vim.api.nvim_set_hl(0, "GitSignsAddInline", { bg = "#003800" })
         vim.api.nvim_set_hl(0, "GitSignsChangeInline", { bg = "#404000" })
@@ -18,7 +19,7 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWr
             numhl = true,
             current_line_blame = true,
         })
-    end,
+    end),
 })
 
 vim.keymap.set("n", "<leader>hp", function()

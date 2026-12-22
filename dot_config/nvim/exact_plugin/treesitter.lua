@@ -63,15 +63,21 @@ vim.api.nvim_create_autocmd("FileType", {
             vim.cmd.packadd("nvim-treesitter")
             guard_get_captures_at_cursor()
         end
-        start(event.buf)
-        if vim.treesitter.highlighter.active[event.buf] or vim.bo[event.buf].buftype ~= "" then
-            return
-        end
-        local lang = vim.treesitter.language.get_lang(event.match)
-        if vim.list_contains(languages, lang) then
-            require("nvim-treesitter").install(lang):await(vim.schedule_wrap(function()
-                start(event.buf)
-            end))
-        end
+        -- クエリのコンパイルに python で約24ms、rust で約40ms かかる。色のない状態で先に描画させ、後から色を付ける
+        vim.schedule(function()
+            if not vim.api.nvim_buf_is_valid(event.buf) then
+                return
+            end
+            start(event.buf)
+            if vim.treesitter.highlighter.active[event.buf] or vim.bo[event.buf].buftype ~= "" then
+                return
+            end
+            local lang = vim.treesitter.language.get_lang(event.match)
+            if vim.list_contains(languages, lang) then
+                require("nvim-treesitter").install(lang):await(vim.schedule_wrap(function()
+                    start(event.buf)
+                end))
+            end
+        end)
     end,
 })

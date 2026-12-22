@@ -7,6 +7,10 @@ vim.g.loaded_python3_provider = 0
 vim.g.loaded_ruby_provider = 0
 vim.g.loaded_perl_provider = 0
 vim.g.loaded_node_provider = 0
+-- remote plugin の一覧を探す処理と、ディレクトリを開く自動コマンドを登録する netrw で、起動のたびに約0.4ms かかる。
+-- ディレクトリの表示は本体の nvim.dir が受け持つので netrw は要らず、gzip、tar、zip は圧縮ファイルを開くときに要る
+vim.g.loaded_remote_plugins = 1
+vim.g.loaded_netrwPlugin = 1
 
 -- 既定では .h を C++ と判定する。vim.filetype.add は vim.filetype を読み込み、
 -- ファイルを開かない起動でも約1ms かかるので、判定が参照する変数で指定する

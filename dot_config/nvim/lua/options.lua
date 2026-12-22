@@ -22,6 +22,8 @@ vim.opt.softtabstop = -1
 vim.opt.shiftround = true
 
 vim.opt.number = true
+-- 既定の auto では、Git の印や診断が出入りするたびに本文が横に2桁ずれる
+vim.opt.signcolumn = "yes"
 vim.opt.cursorline = true
 vim.opt.wrap = false
 vim.opt.scrolloff = 5

@@ -3,6 +3,7 @@
 local servers = {
     clangd = { "c", "c.doxygen", "cpp", "cpp.doxygen", "objc", "objcpp", "cuda" },
     lua_ls = { "lua" },
+    ruff = { "python" },
     rust_analyzer = { "rust" },
     ty = { "python" },
     zls = { "zig", "zir" },

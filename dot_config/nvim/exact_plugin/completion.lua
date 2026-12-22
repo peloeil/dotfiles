@@ -7,7 +7,7 @@ vim.opt.completeopt:append({ "menuone", "noselect", "fuzzy" })
 
 vim.keymap.set("i", "<CR>", function()
     local selected = vim.fn.pumvisible() == 1 and vim.fn.complete_info({ "selected" }).selected ~= -1
-    return selected and "<C-y>" or "<CR>"
+    return selected and "<C-y>" or MiniPairs.cr()
 end, { expr = true })
 
 local function lsp_item(item)

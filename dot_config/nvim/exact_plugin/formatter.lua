@@ -23,4 +23,4 @@ vim.keymap.set("n", "<leader>lf", function()
         setup()
     end
     require("conform").format()
-end)
+end, { desc = "Format buffer" })

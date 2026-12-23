@@ -5,4 +5,4 @@ vim.keymap.set({ "n", "x" }, "s", function()
         require("mini.jump2d").setup({ mappings = { start_jumping = "" } })
     end
     MiniJump2d.start(MiniJump2d.builtin_opts.single_character)
-end)
+end, { desc = "Jump to character" })

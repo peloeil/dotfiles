@@ -26,4 +26,4 @@ vim.keymap.set("n", "<leader>hp", function()
     if package.loaded["gitsigns"] then
         require("gitsigns").preview_hunk()
     end
-end)
+end, { desc = "Preview hunk" })

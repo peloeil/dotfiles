@@ -118,4 +118,4 @@ vim.keymap.set("n", "<leader>e", function()
         local path = vim.api.nvim_buf_get_name(0)
         MiniFiles.open(vim.uv.fs_stat(path) and path or nil)
     end
-end)
+end, { desc = "Toggle filer" })

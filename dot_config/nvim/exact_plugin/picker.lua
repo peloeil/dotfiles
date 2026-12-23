@@ -15,7 +15,20 @@ local function builtin(name)
     end
 end
 
-vim.keymap.set("n", "<leader>ff", builtin("files"))
-vim.keymap.set("n", "<leader>fg", builtin("grep_live"))
-vim.keymap.set("n", "<leader>fb", builtin("buffers"))
-vim.keymap.set("n", "<leader>fh", builtin("help"))
+local function extra(name)
+    return function()
+        if not package.loaded["mini.pick"] then
+            setup()
+        end
+        if not package.loaded["mini.extra"] then
+            require("mini.extra").setup()
+        end
+        MiniExtra.pickers[name]()
+    end
+end
+
+vim.keymap.set("n", "<leader>ff", builtin("files"), { desc = "Find files" })
+vim.keymap.set("n", "<leader>fg", builtin("grep_live"), { desc = "Live grep" })
+vim.keymap.set("n", "<leader>fb", builtin("buffers"), { desc = "Find buffers" })
+vim.keymap.set("n", "<leader>fh", builtin("help"), { desc = "Find help" })
+vim.keymap.set("n", "<leader>fk", extra("keymaps"), { desc = "Find keymaps" })

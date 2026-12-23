@@ -89,4 +89,4 @@ vim.keymap.set("n", "<leader>xx", function()
     else
         vim.diagnostic.setloclist()
     end
-end)
+end, { desc = "Toggle diagnostics" })

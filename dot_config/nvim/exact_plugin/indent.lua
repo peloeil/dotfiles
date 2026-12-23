@@ -2,16 +2,21 @@
 -- indentmini はカーソル移動の描画が約7倍重く、Neovim の内部関数を直接呼ぶので更新で壊れやすい
 vim.pack.add({ "https://github.com/saghen/blink.indent" }, { load = function() end })
 
--- 読み込みに1〜2ms かかるので、最初にファイルを開いたときに読む
+-- 読み込みに1〜2ms かかるので、字下げの線を表示するファイルを開くまで待つ
+local blocked = { include_defaults = true, "markdown", "text" }
+local lazy_group = vim.api.nvim_create_augroup("__indent_lazy", { clear = true })
 vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWritePost" }, {
-    group = vim.api.nvim_create_augroup("__indent_lazy", { clear = true }),
-    once = true,
-    callback = function()
+    group = lazy_group,
+    callback = function(event)
+        local bo = vim.bo[event.buf]
+        if bo.buftype ~= "" or vim.list_contains(blocked, bo.filetype) then
+            return
+        end
         -- 既定のキーは plugin/ が読まれた時点で登録され、後から setup しても消えないので、setup を先に済ませる
         vim.cmd.packadd({ "blink.indent", bang = true })
         require("blink.indent").setup({
             -- 字下げが構造を表さない文書では線を引かない
-            blocked = { filetypes = { include_defaults = true, "markdown", "text" } },
+            blocked = { filetypes = blocked },
             static = { char = "▏" },
             -- 既定では階層ごとに違う色になる。今いる階層だけを、現在行の行番号と同じ色で示す
             scope = { char = "▏", highlights = { "CursorLineNr" } },
@@ -31,5 +36,6 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWr
                 end
             end,
         })
+        vim.api.nvim_del_augroup_by_id(lazy_group)
     end,
 })

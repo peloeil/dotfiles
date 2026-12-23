@@ -1,5 +1,12 @@
 {{- /* chezmoi:modify-template */ -}}
-{{- $managed := dict "notifications" true "toolPermission" "always-proceed" -}}
+{{- $managed := dict
+  "colorScheme" "everforest-transparent"
+  "notifications" true
+  "showFeedbackSurvey" false
+  "showThinking" true
+  "toolPermission" "always-proceed"
+  "verbosity" "high"
+-}}
 {{- $current := trim .chezmoi.stdin -}}
 {{- $existing := dict -}}
 {{- if ne $current "" -}}

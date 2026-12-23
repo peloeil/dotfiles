@@ -14,24 +14,48 @@ local function lsp_item(item)
     return vim.tbl_get(item, "user_data", "nvim", "lsp", "completion_item")
 end
 
-local scores = {}
-local function fuzzy_score(item)
-    local before_cursor = vim.api.nvim_get_current_line():sub(1, vim.fn.col(".") - 1)
-    local prefix = vim.fn.matchstr(before_cursor, [[\k*$]])
-    if scores.prefix ~= prefix then
-        scores = { prefix = prefix, texts = {} }
+local state = {}
+local function current_state()
+    local buf = vim.api.nvim_get_current_buf()
+    local tick = vim.api.nvim_buf_get_changedtick(buf)
+    local cursor = vim.api.nvim_win_get_cursor(0)
+    local keyword = vim.bo.iskeyword
+    if
+        state.buf == buf
+        and state.tick == tick
+        and state.row == cursor[1]
+        and state.col == cursor[2]
+        and state.keyword == keyword
+    then
+        return state
     end
-    if prefix == "" then
+    local before_cursor = vim.api.nvim_get_current_line():sub(1, cursor[2])
+    local prefix = vim.fn.matchstr(before_cursor, [[\k*$]])
+    state = {
+        buf = buf,
+        tick = tick,
+        row = cursor[1],
+        col = cursor[2],
+        keyword = keyword,
+        prefix = prefix,
+        scores = state.prefix == prefix and state.scores or {},
+    }
+    return state
+end
+
+local function fuzzy_score(item, lsp, current)
+    if current.prefix == "" then
         return 0
     end
     -- LSP の候補は word で比べない。rust-analyzer の iter().partition(…) のような候補は
     -- word が "iter" になり、本命の iter() より上に来てしまう
-    local lsp = lsp_item(item)
     local text = lsp and (lsp.filterText or lsp.label) or item.word
-    if scores.texts[text] == nil then
-        scores.texts[text] = vim.fn.matchfuzzypos({ text }, prefix)[3][1] or -math.huge
+    local score = current.scores[text]
+    if score == nil then
+        score = vim.fn.matchfuzzypos({ text }, current.prefix)[3][1] or -math.huge
+        current.scores[text] = score
     end
-    return scores.texts[text]
+    return score
 end
 
 -- 標準の並べ替えは、サーバーが isIncomplete を返すと（rust-analyzer など）あいまい一致の
@@ -39,11 +63,12 @@ end
 -- 同じ単語は LSP の候補を前に置く。LSP の候補は dup = 1 なので、complete() の重複除去で
 -- 落ちるのは後ろのバッファの単語になる
 local function compare(a, b)
-    local score_a, score_b = fuzzy_score(a), fuzzy_score(b)
+    local current = current_state()
+    local lsp_a, lsp_b = lsp_item(a), lsp_item(b)
+    local score_a, score_b = fuzzy_score(a, lsp_a, current), fuzzy_score(b, lsp_b, current)
     if score_a ~= score_b then
         return score_a > score_b
     end
-    local lsp_a, lsp_b = lsp_item(a), lsp_item(b)
     if (lsp_a ~= nil) ~= (lsp_b ~= nil) then
         return lsp_a ~= nil
     end

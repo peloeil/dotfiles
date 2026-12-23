@@ -1,4 +1,4 @@
--- 起動時の初回描画を止めないよう、VimEnter の後に遅延して読み込む
+-- 起動時に読むと約1ms かかる。キーの案内は最初の描画に間に合わせる必要がないので、起動時には読まない
 vim.api.nvim_create_autocmd("VimEnter", {
     group = vim.api.nvim_create_augroup("__clue_lazy", { clear = true }),
     once = true,

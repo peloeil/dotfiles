@@ -18,7 +18,7 @@ vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile", "BufFilePost", "BufWr
             word_diff = true,
             numhl = true,
             current_line_blame = true,
-            -- 長い変更行では word_diff の再描画が数十ms 止まる。先頭行のバイト数だけで極端な長大行を除外する
+            -- 通常の変更行では word_diff が有用なので全体では切らず、再描画が数十ms 止まる長大行だけ外す。全行走査はしない
             on_attach = function(bufnr)
                 if vim.api.nvim_buf_get_offset(bufnr, 1) > 100 * 1024 then
                     return false

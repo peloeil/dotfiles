@@ -19,7 +19,7 @@ vim.api.nvim_create_autocmd("InsertEnter", {
     end,
 })
 
--- 長大行で括弧を探す間は入力が止まる。全行走査を避け、先頭行のバイト数だけで判定する
+-- 通常のコードでは離れた括弧の対応を残すため既定の300ms を維持し、入力が止まる長大行だけ縮める。全行走査はしない
 vim.api.nvim_create_autocmd("BufReadPost", {
     group = vim.api.nvim_create_augroup("__matchparen_timeout", { clear = true }),
     callback = function(event)

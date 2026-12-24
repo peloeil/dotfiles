@@ -5,6 +5,7 @@ local servers = {
     lua_ls = { "lua" },
     ruff = { "python" },
     rust_analyzer = { "rust" },
+    tinymist = { "typst" },
     ty = { "python" },
     zls = { "zig", "zir" },
 }

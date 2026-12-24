@@ -1,0 +1,59 @@
+--- a/crates/typst-term-preview/src/ipc.rs
++++ b/crates/typst-term-preview/src/ipc.rs
+@@ -37,3 +37,6 @@
+ pub fn query_cell_size() -> Option<(u32, u32)> {
++    if std::env::var_os("TMUX").is_some() {
++        return None;
++    }
+     use std::io::{Read, Write};
+     use std::time::Duration;
+@@ -230,2 +230,9 @@
+                             match ev {
++                                "previewClick" => {
++                                    if let Some(reply) = resolve_click(&raw, &snap_cell) {
++                                        if framed.send(reply).await.is_err() {
++                                            break;
++                                        }
++                                    }
++                                }
+                                 "panelScrollByPosition" => {
+@@ -327,3 +334,23 @@
++fn resolve_click(raw: &serde_json::Value, snaps: &SnapCell) -> Option<String> {
++    use typst::layout::Point;
++    let snap = snaps.lock().ok()?.clone()?;
++    let page = std::num::NonZeroUsize::new(raw["page_no"].as_u64()? as usize)?;
++    let size = snap.pages().get(page.get() - 1)?.frame.size();
++    let point = Point::new(size.x * raw["x"].as_f64()?, size.y * raw["y"].as_f64()?);
++    let typst_ide::Jump::File(id, offset) = snap.jump_from_click_paged(page, point)? else {
++        return None;
++    };
++    let path = snap.world_handle.path_for_id(id).ok()?.to_err().ok()?;
++    let source = snap.world().source(id).ok()?;
++    let line = source.lines().byte_to_line(offset)?;
++    let col = offset - source.lines().line_to_byte(line)?;
++    Some(json!({
++        "event": "editorScrollTo",
++        "filepath": path,
++        "start": [line, col],
++    }).to_string())
++}
++
+ /// Resolve a `changeCursorPosition` payload to a 1-based page number and y-offset.
+ ///
+ /// Returns a serialised `{"event":"autoscroll","page_no":N,"point_y_pt":Y,"page_h_pt":H}`
+--- a/crates/typst-term-preview/src/render_loop.rs
++++ b/crates/typst-term-preview/src/render_loop.rs
+@@ -152,2 +152,6 @@
++    // The Lua client drops its whole page list on receipt of page one.
++    if last_pixmap_hashes.len() != snap.pages().len() {
++        last_pixmap_hashes.clear();
++    }
+     for (idx, page) in snap.pages().iter().enumerate() {
+         let page_no = (idx + 1) as u32;
+@@ -171,3 +175,6 @@
+             continue;
+         }
++        if page_no == 1 {
++            last_pixmap_hashes.clear();
++        }
+         last_pixmap_hashes.insert(page_no, pixmap_hash);

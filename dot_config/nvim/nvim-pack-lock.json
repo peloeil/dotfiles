@@ -28,6 +28,10 @@
     "nvim-treesitter": {
       "rev": "a7250f678e38943f12cd72c6d962ad564626c0aa",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter"
+    },
+    "tinymist-kitty.nvim": {
+      "rev": "ac6dc76e2165732603a45373cefed5d647bd6794",
+      "src": "https://github.com/Y-jiji/tinymist-kitty.nvim"
     }
   }
 }

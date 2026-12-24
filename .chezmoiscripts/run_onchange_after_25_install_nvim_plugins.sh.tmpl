@@ -11,3 +11,17 @@ mise_path="{{ .chezmoi.homeDir }}/.local/bin/mise"
 "$mise_path" exec -- nvim --headless \
     --cmd 'lua vim.pack.add({}, { confirm = false })' \
     +qa
+
+# Upstream handles page navigation but never calls jump_from_click_paged.
+# Build in a copy so vim.pack can still update a clean checkout.
+tinymist_kitty_dir="{{ .chezmoi.homeDir }}/.local/share/nvim/site/pack/core/opt/tinymist-kitty.nvim"
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+cp -R "$tinymist_kitty_dir"/Cargo.* "$tinymist_kitty_dir/crates" "$build/"
+git -C "$build" apply <<'PATCH'
+{{ include ".chezmoitemplates/typst-preview.patch" }}
+PATCH
+"$mise_path" exec -- cargo build --release --locked \
+    --manifest-path "$build/Cargo.toml" \
+    --target-dir "$tinymist_kitty_dir/target" \
+    --bin typst-term-preview

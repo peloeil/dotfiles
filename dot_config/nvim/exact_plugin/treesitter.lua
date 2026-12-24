@@ -14,6 +14,7 @@ local languages = {
     "rust",
     "ssh_config",
     "typescript",
+    "typst",
     "zig",
 }
 

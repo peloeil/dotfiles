@@ -6,27 +6,15 @@ local function test()
     vim.api.nvim_set_current_dir(dir)
     vim.o.columns = 160
     vim.o.lines = 55
-    local function write_pdf(path, count)
-        local pdf = "%PDF-1.4\n"
-        local offsets, kids = {}, {}
-        local function object(body)
-            offsets[#offsets + 1] = ("%010d 00000 n \n"):format(#pdf)
-            pdf = pdf .. #offsets .. " 0 obj\n<< " .. body .. " >>\nendobj\n"
-        end
-        object("/Type /Catalog /Pages 2 0 R")
-        for i = 1, count do
-            kids[i] = (i + 2) .. " 0 R"
-        end
-        object(("/Type /Pages /Count %d /Kids [%s]"):format(count, table.concat(kids, " ")))
-        for _ = 1, count do
-            object("/Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >>")
-        end
-        local size = #offsets + 1
-        local xref = ("xref\n0 %d\n0000000000 65535 f \n"):format(size) .. table.concat(offsets)
-        local trailer = ("trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n"):format(size, #pdf)
-        vim.fn.writefile(vim.split(pdf .. xref .. trailer, "\n"), path, "b")
-    end
-    write_pdf("test.pdf", 2)
+    vim.fn.writefile({
+        "#set page(width: 200pt, height: 200pt, margin: 20pt)",
+        "#set text(size: 30pt)",
+        "First",
+        "#pagebreak()",
+        "Second",
+    }, "test.typ")
+    local result = vim.system({ "typst", "compile", "test.typ" }):wait()
+    assert(result.code == 0, result.stderr)
 
     -- 実端末がなくても、tmux に渡すバイト列と画像の配置まで確認する
     vim.env.TMUX = dir .. "/absent,0,0"
@@ -99,7 +87,8 @@ local function test()
     vim.cmd.bwipeout()
     released({ reloaded })
 
-    write_pdf("long.pdf", 6)
+    vim.fn.writefile({ "#for i in range(6) { if i > 0 { pagebreak() }; [Page #i] }" }, "long.typ")
+    assert(vim.system({ "typst", "compile", "long.typ" }):wait().code == 0)
     vim.o.columns = 40
     output = ""
     vim.cmd.edit("long.pdf")
@@ -114,9 +103,76 @@ local function test()
     vim.cmd.bwipeout()
     assert(select(2, output:gsub("a=d,d=I,", "")) == 5)
     vim.system = system
+    vim.o.columns = 160
+
+    assert(vim.fn.exists(":TypstTermPreview") == 0)
+    vim.cmd.edit("test.typ")
+    local source = vim.api.nvim_get_current_win()
+    local window = require("typst_term_preview.window")
+    local server = require("typst_term_preview.server")
+    -- 初回の送信待ちに同じフレームが届く状況を確実に再現する
+    local receive = window.receive_frame
+    window.receive_frame = function(...)
+        receive(...)
+        receive(...)
+    end
+    output = ""
+    vim.cmd.TypstTermPreview()
+    assert(
+        vim.wait(10000, function()
+            return output:find("a=p,i=1,") and output:find("a=p,i=2,")
+        end),
+        "missing page placement"
+    )
+    assert(vim.api.nvim_get_current_win() == source)
+    window.receive_frame = receive
+    output = ""
+    vim.api.nvim_buf_set_lines(0, 4, 5, false, { "Second!" })
+    vim.cmd("doautocmd TextChanged")
+    uploads(1)
+    assert(output:find("a=t,f=100,i=2,", 1, true) and not output:find("a=p,i=2,", 1, true))
+
+    local target
+    server.on("autoscroll", function(msg)
+        target = msg.page_no
+    end)
+    vim.api.nvim_win_set_cursor(source, { 5, 2 })
+    vim.cmd("doautocmd CursorMoved")
+    assert(
+        vim.wait(3000, function()
+            return target == 2
+        end),
+        "source → preview"
+    )
+
+    vim.api.nvim_win_set_cursor(source, { 3, 1 })
+    local page = window._pages[2]
+    require("typst_term_preview.mouse").on_click({
+        winid = window._winid,
+        line = page.row_start + 1 + math.floor(page.p_rows * 0.17),
+        wincol = math.floor(page.p_cols * 0.23),
+    })
+    assert(
+        vim.wait(3000, function()
+            return vim.api.nvim_win_get_cursor(source)[1] == 5
+        end),
+        "preview → source"
+    )
+
+    vim.api.nvim_buf_set_lines(0, 3, -1, false, {})
+    vim.cmd("doautocmd TextChanged")
+    assert(
+        vim.wait(5000, function()
+            return #window._pages == 1
+        end),
+        "unsaved page removal"
+    )
 end
 
 local ok, err = xpcall(test, debug.traceback)
+if vim.fn.exists(":TypstTermPreviewStop") == 2 then
+    vim.cmd.TypstTermPreviewStop()
+end
 vim.fn.delete(dir, "rf")
 if not ok then
     print(err)

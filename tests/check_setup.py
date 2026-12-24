@@ -16,7 +16,7 @@ from pathlib import Path
 SOURCE = Path(__file__).resolve().parents[1]
 CHEZMOI = shutil.which("chezmoi")
 GUI_TARGETS = (
-    ".xinitrc", ".xprofile", ".config/alacritty", ".config/fcitx5",
+    ".xinitrc", ".xprofile", ".config/alacritty", ".config/ghostty", ".config/fcitx5",
     ".config/flameshot", ".config/i3", ".config/picom", ".config/polybar",
     ".config/sunshine", ".chezmoiscripts/20_install_hack_nerd_font.sh",
 )

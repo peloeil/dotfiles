@@ -9,7 +9,7 @@ chezmoi で設定を配布し、mise・uv・Codex standalone installer でツー
 
 - 前提: ネットワーク、`curl`、`git`、`tar`、`sudo`（`apt-get` / `pacman` / `emerge`）。
 - Gentoo でデスクトップを入れる場合は `app-i18n/mozc` の `fcitx5` USE フラグを有効にする。
-- SSH 先で使う場合、Nerd Font は接続元の端末で設定する。
+- SSH 先で使う場合、Nerd Font は接続元の端末で設定する。Kitty Graphics を使うには、接続元で Ghostty または Kitty を使う。
 
 ```sh
 sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init peloeil

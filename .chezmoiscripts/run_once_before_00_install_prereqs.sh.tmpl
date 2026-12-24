@@ -13,6 +13,10 @@ if command -v apt-get >/dev/null; then
     sudo apt-get install -y \
       bison binutils build-essential curl elfutils file gdb git libncurses-dev procps psmisc unzip
 {{- else }}
+    terminal=ghostty
+    if ! apt-cache show ghostty >/dev/null 2>&1; then
+      terminal=kitty
+    fi
     sudo apt-get install -y \
       alacritty \
       bison \
@@ -33,6 +37,7 @@ if command -v apt-get >/dev/null; then
       flameshot \
       fontconfig \
       gdb \
+      "$terminal" \
       git \
       i3-wm \
       i3lock \
@@ -81,6 +86,7 @@ if command -v pacman >/dev/null; then
       fontconfig \
       flameshot \
       gdb \
+      ghostty \
       git \
       i3-wm \
       i3lock \
@@ -155,6 +161,7 @@ if command -v emerge >/dev/null; then
       x11-misc/xclip \
       x11-misc/xss-lock \
       x11-terms/alacritty \
+      x11-terms/ghostty \
       x11-wm/i3
 {{- end }}
   else

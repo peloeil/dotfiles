@@ -15,6 +15,7 @@ tests
 .xinitrc
 .xprofile
 .config/alacritty
+.config/ghostty
 .config/fcitx5
 .config/flameshot
 .config/i3

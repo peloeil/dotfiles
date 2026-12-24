@@ -28,6 +28,7 @@ delete each other's.
 
 import argparse
 import fcntl
+import json
 import os
 import pty
 import random
@@ -93,9 +94,16 @@ def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
         (work / "state" / APPNAME / "shada").mkdir(parents=True)
         shutil.copy(shada, work / "state" / APPNAME / "shada/main.shada")
 
-    def data_home(name: str) -> Path:
+    def data_home(name: str, config: Path) -> Path:
         target = work / "data" / name / APPNAME
-        shutil.copytree(HOME / ".local/share" / APPNAME, target, symlinks=True)
+        # Extra plugins trigger vim.pack lock repair on older revisions.
+        lock = config / APPNAME / "nvim-pack-lock.json"
+        plugins = json.loads(lock.read_text())["plugins"]
+
+        def ignore(path, names):
+            return set(names) - plugins.keys() if Path(path).parts[-3:] == ("pack", "core", "opt") else set()
+
+        shutil.copytree(HOME / ".local/share" / APPNAME, target, symlinks=True, ignore=ignore)
         return target.parent
 
     def config_home(name: str) -> Path:
@@ -111,7 +119,7 @@ def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
     base = config_home("work")
     shutil.copytree(SOURCE, base / APPNAME)
     deploy(base)
-    variants = [Variant("work", base, data_home("work"), [])]
+    variants = [Variant("work", base, data_home("work", base), [])]
     for i, rev in enumerate(revs):
         home = config_home(f"rev{i}")
         (home / APPNAME).mkdir()
@@ -119,9 +127,9 @@ def prepare(work: Path, revs: list[str], cmds: list[str]) -> list[Variant]:
         archive = subprocess.run(["git", "-C", str(REPO), "archive", tree], capture_output=True, check=True).stdout
         subprocess.run(["tar", "-x", "-C", str(home / APPNAME)], input=archive, check=True)
         deploy(home)
-        variants.append(Variant(f"rev {rev}", home, data_home(f"rev{i}"), []))
+        variants.append(Variant(f"rev {rev}", home, data_home(f"rev{i}", home), []))
     for i, cmd in enumerate(cmds):
-        variants.append(Variant(f"cmd {cmd}", base, data_home(f"cmd{i}"), ["--cmd", cmd]))
+        variants.append(Variant(f"cmd {cmd}", base, data_home(f"cmd{i}", base), ["--cmd", cmd]))
     return variants
 
 
@@ -194,6 +202,18 @@ def tui(variant: Variant, work: Path, files: list[str], marker: bytes) -> dict:
                 handled = now
     finally:
         os.write(master, b"\x1b:qa!\r")
+        # Neovim waits up to a second for another device query on exit.
+        deadline = time.monotonic() + 0.1
+        while time.monotonic() < deadline and select.select([master], [], [], 0.05)[0]:
+            try:
+                chunk = os.read(master, 65536)
+            except OSError:
+                break  # Linux PTYs return EIO when the slave closes.
+            if not chunk:
+                break
+            if b"\x1b[c" in chunk:
+                os.write(master, b"\x1b[?62;22c")
+                break
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:

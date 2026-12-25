@@ -50,58 +50,66 @@ local function test()
             assert(output:find("a=d,d=I,i=" .. id .. ",", 1, true), "leaked image " .. id)
         end
     end
+    local function pdf_pages(count)
+        uploads(count)
+        assert(vim.fn.getline(1):find("[" .. count .. "p]", 1, true))
+        local ns = vim.api.nvim_get_namespaces().pdf_viewer
+        local marks = vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+        assert(#marks == count and marks[1][2] == 1)
+        local ids = {}
+        for id in output:gmatch("a=t,f=100,i=(%d+)") do
+            assert(tonumber(id) >= 0x10000 and tonumber(id) < 0x400000)
+            assert(not vim.tbl_contains(ids, id))
+            table.insert(ids, id)
+            local mark = marks[#ids]
+            assert(mark[4].hl_group == "KittyGraphicsId" .. id)
+            assert(output:find("a=p,i=" .. id .. ",U=1,", 1, true))
+            assert(vim.fn.getline(mark[2] + 1):sub(1, 6) == vim.fn.nr2char(0x10EEEE) .. vim.fn.nr2char(0x305))
+            if #ids > 1 then
+                assert(marks[#ids - 1][4].end_row == mark[2] - 1 and vim.fn.getline(mark[2]) == "")
+            end
+        end
+        assert(#ids == count and marks[count][4].end_row == vim.fn.line("$"))
+        return ids
+    end
     vim.cmd.edit("test.pdf")
     assert(vim.bo.filetype == "pdf" and not vim.bo.modifiable)
-    assert(
-        vim.wait(5000, function()
-            return vim.fn.getline(1):find("[1/2]", 1, true)
-        end),
-        vim.fn.getline(1)
-    )
+    local ids = pdf_pages(2)
     assert(output:find("\27Ptmux;\27\27_Ga=t,", 1, true))
     assert(output:find("\27\27\\\27\\\27Ptmux;\27\27_Ga=p,", 1, true))
-    assert(vim.fn.getline(2):sub(1, 6) == vim.fn.nr2char(0x10EEEE) .. vim.fn.nr2char(0x305))
-    uploads(2)
-    local ids = {}
-    for id in output:gmatch("a=t,f=100,i=(%d+)") do
-        table.insert(ids, id)
-    end
-    assert(#ids == 2 and ids[1] ~= ids[2] and vim.deep_equal(renders, { 1, 2 }))
+    assert(vim.deep_equal(renders, { 1, 2 }) and queries == 1)
     output = ""
-    vim.cmd("normal npn")
-    assert(vim.fn.getline(1):find("[2/2]", 1, true))
-    assert(output:find("a=p,i=" .. ids[2] .. ",", 1, true))
-    assert(#renders == 2 and not output:find("a=t,") and queries == 1)
+    vim.cmd("normal G")
+    local last = vim.fn.line("$")
+    assert(vim.fn.line(".") == last)
+    vim.cmd("doautocmd WinResized")
+    assert(queries == 1)
     vim.cmd("doautocmd VimResized")
-    assert(queries == 2)
+    assert(queries == 2 and output == "" and vim.fn.line(".") == last)
     vim.cmd("normal +")
-    uploads(1)
+    assert(vim.deep_equal(pdf_pages(2), ids))
+    assert(vim.fn.line(".") == last and vim.fn.getline(1):find("110%%"))
+    output = ""
     vim.cmd("normal -+")
-    assert(#renders == 3 and renders[3] == 2)
+    assert(vim.deep_equal(renders, { 1, 2, 1, 2 }) and not output:find("a=t,"))
     output = ""
     vim.cmd("normal r")
     released(ids)
-    uploads(1)
-    local reloaded = assert(output:match("a=t,f=100,i=(%d+)"))
+    local reloaded = pdf_pages(2)
     output = ""
     vim.cmd.bwipeout()
-    released({ reloaded })
+    released(reloaded)
 
     vim.fn.writefile({ "#for i in range(6) { if i > 0 { pagebreak() }; [Page #i] }" }, "long.typ")
     assert(vim.system({ "typst", "compile", "long.typ" }):wait().code == 0)
     vim.o.columns = 40
     output = ""
     vim.cmd.edit("long.pdf")
-    uploads(2)
-    local oldest = assert(output:match("a=t,f=100,i=(%d+)"))
-    for count = 3, 6 do
-        vim.cmd("normal n")
-        uploads(count)
-    end
-    released({ oldest })
+    ids = pdf_pages(6)
+    assert(not output:find("a=d,d=I,"))
     output = ""
     vim.cmd.bwipeout()
-    assert(select(2, output:gsub("a=d,d=I,", "")) == 5)
+    released(ids)
     vim.system = system
     vim.o.columns = 160
 

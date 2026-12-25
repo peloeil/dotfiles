@@ -175,6 +175,264 @@ local function test()
         end),
         "unsaved page removal"
     )
+    vim.cmd.TypstTermPreviewStop()
+    local function image_ids()
+        local result = {}
+        -- Typst を閉じた後も送信待ちだったフレームが届く
+        for id in output:gmatch("a=t,f=100,i=(%d+)") do
+            if tonumber(id) >= 0x400000 then
+                table.insert(result, id)
+            end
+        end
+        return result
+    end
+    assert(vim.fn.exists(":MarkdownTermPreview") == 0)
+    vim.fn.mkdir("docs")
+    vim.fn.writefile({ "#set page(width: 450pt, height: 60pt)", "PNG" }, "image.typ")
+    assert(vim.system({ "typst", "compile", "--format", "png", "image.typ", "docs/test.png" }):wait().code == 0)
+    vim.fn.writefile({
+        "# Preview",
+        "",
+        "- [ ] open",
+        "  - [X] done",
+        "",
+        "**bold** _italic_ ~~strike~~ `code` [link](https://example.org) $\\alpha_i^2 \\to \\infty$",
+        "",
+        "> [!NOTE] note",
+        "",
+        "---",
+        "",
+        "| 名前 | 数 |",
+        "| :---: | ---: |",
+        "| A | 123 |",
+        "```lua",
+        "print('hello')",
+        "![code](missing.png)",
+        "```",
+        "![local](test.png)",
+        "",
+        "$$",
+        "\\frac{a}{b}",
+        "$$",
+        "",
+        "```mermaid",
+        "graph LR; A-->B",
+        "```",
+        "```mermaid",
+        "graph LR; C-->D",
+        "```",
+        "```mermaid",
+        "graph LR; A-->B",
+        "```",
+        "![remote](https://example.org/a.png)",
+        "![empty]() ![cdn](//example.org/a.png) ![missing](missing.png)",
+        "``![inline](missing.png)``",
+        "`span",
+        "![multiline](missing.png)`",
+        "End",
+    }, "docs/test.md")
+    vim.cmd.edit("docs/test.md")
+    assert(not package.loaded.markdown_preview)
+    local calls, killed = {}, {}
+    local markdown, failure, pending, workdir
+    local ppi
+    vim.system = function(args, opts, callback)
+        calls[args[1]] = (calls[args[1]] or 0) + 1
+        if args[1] == pending then
+            workdir = opts.cwd
+            return {
+                kill = function(_, signal)
+                    table.insert(killed, signal)
+                    callback({ code = 1, signal = 15, stderr = "canceled" })
+                end,
+            }
+        elseif args[1] == "typst" then
+            ppi = tonumber(args[8])
+            if failure == "typst" then
+                opts.stdin = "#unknown_function()"
+            end
+        elseif args[1] == failure then
+            error("missing " .. failure)
+        elseif args[1] == "pandoc" then
+            markdown = opts.stdin
+        elseif args[1] == "mmdr" then
+            assert(args[2] == "-i" and args[4] == "-o" and args[6] == "-e" and args[7] == "png")
+            if vim.fn.readfile(args[3])[1] == "broken" then
+                return system({ "false" }, opts, callback)
+            end
+            if vim.fn.executable("mmdr") == 0 then
+                return system({ "cp", dir .. "/docs/test.png", args[5] }, opts, callback)
+            end
+        end
+        return system(args, opts, callback)
+    end
+    output = ""
+    vim.cmd.MarkdownTermPreview()
+    assert(calls.mmdr == 2 and not calls.pandoc)
+    assert(vim.api.nvim_get_current_win() == source)
+    local win = vim.fn.win_getid(2)
+    local buf = vim.api.nvim_win_get_buf(win)
+    assert(vim.bo[buf].filetype == "markdown_preview" and not vim.bo[buf].modifiable)
+    local function lines()
+        return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    end
+    local function pages()
+        assert(
+            vim.wait(10000, function()
+                return #image_ids() > 0
+            end),
+            table.concat(lines(), "\n"):sub(1, 800)
+        )
+        local result = image_ids()
+        assert(lines()[1]:find("test.md [" .. #result .. "p] 100%", 1, true))
+        local marks = vim.api.nvim_buf_get_extmarks(buf, vim.api.nvim_get_namespaces().markdown_preview, 0, -1, {})
+        assert(#marks == #result)
+        for i, id in ipairs(result) do
+            assert(output:find("a=p,i=" .. id .. ",U=1,", 1, true))
+            assert(lines()[marks[i][2] + 1]:sub(1, 4) == vim.fn.nr2char(0x10EEEE))
+        end
+        return result
+    end
+    ids = pages()
+    assert(calls.pandoc == 1 and calls.typst == 1 and calls.mmdr == 2)
+    assert(ppi == math.ceil(vim.api.nvim_win_get_width(win) * 9 * 25.4 / 210))
+    local diagrams = {}
+    for path in markdown:gmatch("!%[mermaid%]%(<(.-)>%)") do
+        assert(vim.fn.filereadable(path) == 1)
+        table.insert(diagrams, vim.fn.fnamemodify(path, ":t:r"))
+    end
+    local ab, cd = vim.fn.sha256("graph LR; A-->B"), vim.fn.sha256("graph LR; C-->D")
+    assert(vim.deep_equal(diagrams, { ab, cd, ab }))
+    for _, part in ipairs({
+        "![local](<" .. dir .. "/docs/test.png>)",
+        "![mermaid](</",
+        "\n[remote](https://example.org/a.png)",
+        "[empty]() [cdn](//example.org/a.png) `[Image not found: missing.png]`",
+        "``![inline](missing.png)``",
+        "`span\n![multiline](missing.png)`",
+        "![code](missing.png)",
+    }) do
+        assert(markdown:find(part, 1, true), part .. "\n" .. markdown)
+    end
+    vim.cmd("doautocmd BufWritePost")
+    vim.wait(300)
+    assert(calls.pandoc == 1 and calls.typst == 1)
+    vim.api.nvim_set_current_win(win)
+    output = ""
+    vim.cmd("normal -")
+    assert(output:find("a=p,i=" .. ids[1] .. ",", 1, true))
+    vim.wait(300)
+    assert(#image_ids() == 0 and calls.pandoc == 1 and calls.typst == 1)
+    output = ""
+    vim.cmd("normal ++++")
+    assert(lines()[1]:find("130%%") and output:find("a=p,") and calls.typst == 1)
+    assert(vim.wait(5000, function()
+        return #image_ids() > 0
+    end))
+    assert(calls.pandoc == 1 and calls.typst == 2 and calls.mmdr == 2)
+    vim.cmd("normal 0")
+    output = ""
+    vim.api.nvim_win_set_width(win, 32)
+    vim.cmd("doautocmd WinResized")
+    assert(output:find("U=1,c=32,") and not vim.wo[win].wrap)
+    vim.api.nvim_set_current_win(win)
+    vim.cmd("normal +")
+    assert(lines()[1]:find("110%%") and output:find("U=1,c=35,"))
+    vim.cmd("normal --")
+    assert(lines()[1]:find("90%%"))
+    vim.cmd("normal 0")
+    assert(lines()[1]:find("100%%"))
+    vim.wait(300)
+    assert(#image_ids() == 0 and calls.pandoc == 1 and calls.typst == 2)
+    vim.api.nvim_set_current_win(source)
+    output = ""
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# Unsaved" })
+    vim.cmd("doautocmd TextChanged")
+    assert(vim.wait(5000, function()
+        return image_ids()[1] == ids[1]
+    end))
+    assert(markdown:find("# Unsaved") and calls.mmdr == 2 and ppi == 72)
+    vim.api.nvim_set_current_win(win)
+    vim.cmd("normal r")
+    assert(vim.wait(5000, function()
+        return calls.mmdr == 4 and calls.pandoc == 3 and calls.typst == 4
+    end))
+    vim.api.nvim_set_current_win(source)
+    pending = "pandoc"
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# Pending" })
+    vim.cmd.MarkdownTermPreview()
+    pending = nil
+    output = ""
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, vim.fn["repeat"]({ "Paragraph", "" }, 80))
+    vim.cmd("doautocmd TextChangedI")
+    assert(vim.deep_equal(killed, { "sigterm" }) and vim.fn.isdirectory(workdir) == 0)
+    vim.cmd("doautocmd TextChanged")
+    ids = pages()
+    assert(calls.pandoc == 5)
+    assert(#ids >= 2 and ids[1] ~= ids[2])
+    vim.api.nvim_win_set_cursor(source, { vim.api.nvim_buf_line_count(0), 0 })
+    vim.cmd("doautocmd CursorMoved")
+    assert(vim.api.nvim_win_get_cursor(win)[1] == #lines())
+    output = ""
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { "Different" })
+    vim.cmd("doautocmd TextChanged")
+    assert(vim.wait(5000, function()
+        return #image_ids() > 0
+    end))
+    assert(vim.deep_equal(image_ids(), { ids[1] }))
+    output = ""
+    vim.cmd.MarkdownTermPreviewStop()
+    released(ids)
+    assert(not vim.api.nvim_buf_is_valid(buf))
+    output = ""
+    vim.cmd.MarkdownTermPreviewToggle()
+    buf = vim.fn.winbufnr(2)
+    ids = pages()
+    failure = "mmdr"
+    output = ""
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "# Still visible", "~~~mermaid", "broken", "~~~" })
+    vim.cmd("doautocmd TextChanged")
+    local remaining = pages()
+    assert(#remaining == 1 and remaining[1] == ids[1])
+    released(vim.list_slice(ids, 2))
+    assert(markdown:find("mmdr") and markdown:find("~~~mermaid\nbroken\n~~~", 1, true))
+    failure = "pandoc"
+    vim.api.nvim_buf_set_lines(0, 0, 1, false, { "# Pandoc unavailable" })
+    vim.cmd.MarkdownTermPreview()
+    assert(vim.wait(5000, function()
+        return lines()[1]:find("pandoc")
+    end))
+    released(remaining)
+    failure = "typst"
+    output = ""
+    local long = vim.fn["repeat"]({ "Paragraph", "" }, 80)
+    vim.list_extend(long, { "```mermaid", "graph LR; A-->B", "```" })
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, long)
+    vim.cmd("doautocmd BufWritePost")
+    assert(vim.wait(5000, function()
+        return lines()[1]:find("typst:") and lines()[1]:find("error")
+    end))
+    failure = nil
+    vim.api.nvim_set_current_win(vim.fn.win_getid(2))
+    vim.cmd("normal r")
+    ids = pages()
+    assert(#ids >= 2)
+    pending, killed = "mmdr", {}
+    vim.api.nvim_buf_set_lines(
+        vim.api.nvim_win_get_buf(source),
+        -1,
+        -1,
+        false,
+        { "```mermaid", "graph LR; C-->D", "```" }
+    )
+    vim.cmd("normal r")
+    assert(vim.fn.isdirectory(workdir) == 1)
+    output = ""
+    vim.cmd("normal q")
+    assert(vim.deep_equal(killed, { "sigterm", "sigterm" }) and vim.fn.isdirectory(workdir) == 0)
+    released(ids)
+    assert(not vim.api.nvim_buf_is_valid(buf))
+    vim.system = system
 end
 
 local ok, err = xpcall(test, debug.traceback)

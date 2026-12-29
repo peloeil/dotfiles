@@ -1,5 +1,5 @@
 local ns = vim.api.nvim_create_namespace("pdf_viewer")
--- 下位は Typst のページ番号、0x400000 以降は Markdown が使う
+-- 下位は Typst のページ番号、0x400000 からは Markdown、0x800000 からは ipynb が使う
 local offset = vim.fn.getpid() * 257 % 0x3f0000
 
 local function next_id()

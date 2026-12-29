@@ -2,7 +2,7 @@ local api = vim.api
 local kg = require("kitty_graphics")
 local ns = api.nvim_create_namespace("markdown_preview")
 local sessions = {}
-local next_id = 0x400000 + vim.fn.getpid() % 0x10000 * 128
+local next_id = 0x400000 + vim.fn.getpid() % 0x8000 * 128
 local M = {}
 
 local preamble = [[
@@ -27,25 +27,30 @@ local preamble = [[
 
 ]]
 
-local function image(base, alt, dest)
+local function image(base, alt, dest, attachment)
     local path = vim.trim(dest:sub(2, -2))
     path = path:match("^<(.-)>") or path:match("^(.-)%s+['\"]") or path
     if path == "" or path:lower():match("^https?://") or path:match("^//") then
         return alt .. dest
     end
     path = vim.uri_decode(path)
-    local absolute = path:sub(1, 1) == "/" and path or vim.fs.abspath(vim.fs.joinpath(base, path))
-    if vim.fn.filereadable(absolute) == 0 then
+    local absolute
+    if attachment and vim.startswith(path, "attachment:") then
+        absolute = attachment(path:sub(12))
+    else
+        absolute = path:sub(1, 1) == "/" and path or vim.fs.abspath(vim.fs.joinpath(base, path))
+    end
+    if not absolute or vim.fn.filereadable(absolute) == 0 then
         return "`[Image not found: " .. path:gsub("`", "'") .. "]`"
     end
     return "!" .. alt .. "(<" .. absolute .. ">)"
 end
 
-local function images(text, base)
+local function images(text, base, attachment)
     local result, pos = {}, 1
     local function append(chunk)
         local normalized = chunk:gsub("!(%b[])(%b())", function(alt, dest)
-            return image(base, alt, dest)
+            return image(base, alt, dest, attachment)
         end)
         table.insert(result, normalized)
     end
@@ -63,16 +68,14 @@ local function images(text, base)
     return table.concat(result)
 end
 
-local function preprocess(buf, cache)
-    local base = vim.fs.dirname(api.nvim_buf_get_name(buf)) or vim.fn.getcwd()
-    local lines = api.nvim_buf_get_lines(buf, 0, -1, false)
+function M.preprocess(lines, base, cache, attachment)
     local chunks, blocks = {}, {}
     local fence, mermaid
     local start = 1
     local function flush(last)
         if last >= start then
             local text = table.concat(lines, "\n", start, last)
-            table.insert(chunks, fence and text or images(text, base))
+            table.insert(chunks, fence and text or images(text, base, attachment))
             start = last + 1
         end
     end
@@ -101,7 +104,7 @@ local function preprocess(buf, cache)
         end
     end
     flush(#lines)
-    return chunks, blocks
+    return chunks, blocks, fence
 end
 
 local function open(buf)
@@ -208,7 +211,7 @@ local function open(buf)
             local page = pages[i]
             if not page then
                 page = { id = next_id }
-                next_id = next_id + 1
+                next_id = 0x400000 + (next_id + 1) % 0x400000
                 pages[i] = page
             end
             if page.hash ~= hash then
@@ -253,7 +256,8 @@ local function open(buf)
         vim.fn.mkdir(dir)
         pending_ppi = geometry()
         local tick = vim.b[buf].changedtick
-        local chunks, blocks = preprocess(buf, cache)
+        local base = vim.fs.dirname(api.nvim_buf_get_name(buf)) or vim.fn.getcwd()
+        local chunks, blocks = M.preprocess(api.nvim_buf_get_lines(buf, 0, -1, false), base, cache)
 
         local function run(args, stdin, done)
             local ok, proc

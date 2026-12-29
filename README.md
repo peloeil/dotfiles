@@ -9,7 +9,7 @@ chezmoi で設定を配布し、mise・uv・Codex standalone installer でツー
 
 - 前提: ネットワーク、`curl`、`git`、`tar`、`sudo`（`apt-get` / `pacman` / `emerge`）。
 - Gentoo では `app-text/poppler` の `png` と `utils`、デスクトップを入れる場合は `app-i18n/mozc` の `fcitx5` USE フラグを有効にする。
-- SSH 先で使う場合、Nerd Font は接続元の端末で設定する。Neovim で PDF、Typst、Markdown をプレビューするには、接続元で Ghostty または Kitty を使う。Typst は `.typ` を開いて `:TypstTermPreview`、Markdown は `.md` を開いて `:MarkdownTermPreview` で開始する。Markdown は未保存の編集も反映し、右ペインに全ページを縦に並べる。右ペインでは `+` / `-` で拡大・縮小、`0` で等倍に戻し、`r` で再読み込み、`q` で閉じる。
+- SSH 先で使う場合、Nerd Font は接続元の端末で設定する。Neovim で PDF、Typst、Markdown、Jupyter Notebook（`.ipynb`）をプレビューするには、接続元で Ghostty または Kitty を使う。PDF と `.ipynb` は開くと自動で表示する。`.ipynb` は閲覧専用で、コードは実行しない。Typst は `.typ` を開いて `:TypstTermPreview`、Markdown は `.md` を開いて `:MarkdownTermPreview` で開始する。Markdown は未保存の編集も反映し、右ペインに全ページを縦に並べる。右ペインでは `+` / `-` で拡大・縮小、`0` で等倍に戻し、`r` で再読み込み、`q` で閉じる。
 
 ```sh
 sh -c "$(curl -fsLS https://get.chezmoi.io)" -- -b "$HOME/.local/bin" init peloeil

@@ -288,6 +288,7 @@ local function test()
         local marks = vim.api.nvim_buf_get_extmarks(buf, vim.api.nvim_get_namespaces().markdown_preview, 0, -1, {})
         assert(#marks == #result)
         for i, id in ipairs(result) do
+            assert(tonumber(id) < 0x800000)
             assert(output:find("a=p,i=" .. id .. ",U=1,", 1, true))
             assert(lines()[marks[i][2] + 1]:sub(1, 4) == vim.fn.nr2char(0x10EEEE))
         end
@@ -432,6 +433,214 @@ local function test()
     assert(vim.deep_equal(killed, { "sigterm", "sigterm" }) and vim.fn.isdirectory(workdir) == 0)
     released(ids)
     assert(not vim.api.nvim_buf_is_valid(buf))
+    assert(not package.loaded.ipynb_preview)
+    local png = vim.base64.encode(vim.fn.readblob("docs/test.png"))
+    local notebook = {
+        nbformat = 4,
+        metadata = { kernelspec = { language = "python", display_name = "Python 3" } },
+        cells = {
+            {
+                cell_type = "markdown",
+                attachments = { ["att.png"] = { ["image/png"] = { png } } },
+                source = {
+                    "# Notebook $x^2$\n\n$$x+y$$\n\n",
+                    "| A | B |\n|---|---|\n| 1 | 2 |\n\n",
+                    "![local](test.png)\n![attached](attachment:att.png)\n",
+                    "![missing](missing.png) ![remote](https://example.org/a.png)\n",
+                    "`![inline](missing.png)`\n~~~text\n![code](missing.png)\n~~~\n",
+                    "```mermaid\ngraph LR; A-->B\n```",
+                },
+            },
+            {
+                cell_type = "code",
+                execution_count = 1,
+                source = { 'print("```")\n', "print('hello')" },
+                outputs = {
+                    { output_type = "stream", name = "stdout", text = "old\r\27[32mhel" },
+                    { output_type = "stream", name = "stdout", text = { "lo\27[0m" } },
+                    { output_type = "stream", name = "stderr", text = "warning" },
+                    { output_type = "display_data", data = { ["image/png"] = png, ["text/plain"] = "unused PNG" } },
+                    {
+                        output_type = "display_data",
+                        data = {
+                            ["image/svg+xml"] = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="12"><rect width="40" height="10"/></svg>',
+                        },
+                    },
+                    {
+                        output_type = "execute_result",
+                        execution_count = 1,
+                        data = {
+                            ["text/html"] = '<table class="dataframe"><thead><tr><th>Index</th></tr></thead><tbody><tr><td>42</td></tr></tbody></table>',
+                            ["text/plain"] = "unused HTML",
+                        },
+                    },
+                    { output_type = "display_data", data = { ["text/html"] = "", ["text/plain"] = "empty fallback" } },
+                    { output_type = "display_data", data = { ["text/latex"] = "$\\alpha^2$" } },
+                    { output_type = "display_data", data = { ["text/latex"] = "$\\beta$" } },
+                    { output_type = "display_data", data = { ["text/markdown"] = "**result**" } },
+                },
+            },
+            {
+                cell_type = "code",
+                source = "raise ValueError()",
+                execution_count = vim.NIL,
+                outputs = {
+                    {
+                        output_type = "error",
+                        ename = "ValueError",
+                        evalue = "bad",
+                        traceback = { "\27[31mtrace\27[0m" },
+                    },
+                },
+            },
+            { cell_type = "raw", source = "literal #raw" },
+            { cell_type = "markdown", source = "```mermaid\ngraph LR; A-->B\n```\n```python\nx = 1" },
+            { cell_type = "markdown", source = "**next cell**" },
+        },
+    }
+    local function save()
+        vim.fn.writefile({ vim.json.encode(notebook) }, "docs/test.ipynb")
+    end
+    save()
+    local wrapper, formats, document, cache = vim.system, {}
+    calls, killed, pending, output = {}, {}, nil, ""
+    vim.system = function(args, opts, callback)
+        if args[1] == "pandoc" then
+            assert(args[6] == "--sandbox")
+            formats[args[3]] = opts.stdin
+        elseif args[1] == "typst" then
+            document, cache = opts.stdin, opts.cwd
+        end
+        return wrapper(args, opts, callback)
+    end
+    local function notebook_pages(zoom)
+        assert(vim.wait(10000, function()
+            return #image_ids() > 0 or vim.fn.getline(1):find("^ipynb:")
+        end))
+        local result = image_ids()
+        local header = vim.fn.getline(1)
+        assert(
+            header:find(("test.ipynb [%dp] %d%%"):format(#result, zoom), 1, true),
+            table.concat(lines(), "\n"):sub(1, 1200)
+        )
+        local ns = vim.api.nvim_get_namespaces().ipynb_viewer
+        local marks = vim.api.nvim_buf_get_extmarks(buf, ns, 0, -1, { details = true })
+        assert(#marks == #result)
+        for i, id in ipairs(result) do
+            assert(tonumber(id) >= 0x800000 and tonumber(id) < 0xc00000)
+            assert(marks[i][4].hl_group == "KittyGraphicsId" .. id)
+            assert(output:find("a=p,i=" .. id .. ",U=1,", 1, true))
+            assert(vim.fn.getline(marks[i][2] + 1):sub(1, 4) == vim.fn.nr2char(0x10EEEE))
+        end
+        return result
+    end
+    vim.cmd.edit("docs/test.ipynb")
+    buf = vim.api.nvim_get_current_buf()
+    assert(vim.bo.filetype == "ipynb" and not vim.bo.modifiable and vim.bo.buftype == "nofile")
+    assert(not vim.wo.wrap and not vim.wo.number and vim.wo.signcolumn == "no")
+    ids = notebook_pages(100)
+    assert(calls.pandoc == 3 and calls.typst == 1 and calls.mmdr == 1)
+    local md = formats["gfm+tex_math_dollars"]
+    assert(formats.html and formats.latex and md:find("**result**", 1, true))
+    for _, part in ipairs({
+        "![local](<" .. dir .. "/docs/test.png>)",
+        "![attached](<" .. cache .. "/",
+        "![mermaid](<" .. cache .. "/",
+        "`[Image not found: missing.png]`",
+        "[remote](https://example.org/a.png)",
+        "`![inline](missing.png)`",
+        "![code](missing.png)",
+        "x = 1\n```\n\nIPYNBCELLMARKER",
+    }) do
+        assert(md:find(part, 1, true), part)
+    end
+    for _, part in ipairs({
+        "Python 3",
+        "In [1]:",
+        "In [ ]:",
+        "```",
+        '"hello"',
+        '"warning"',
+        "Out[1]:",
+        "Index",
+        '.png"',
+        '.svg"',
+        "empty fallback",
+        "ValueError: bad",
+        '"trace"',
+        "literal #raw",
+    }) do
+        assert(document:find(part, 1, true), part)
+    end
+    assert(not document:find("unused") and not document:find("IPYNBCELLMARKER"))
+    local original = document
+    output = ""
+    vim.cmd("doautocmd WinResized")
+    assert(output == "")
+    vim.cmd("normal -")
+    vim.wait(250)
+    assert(output:find("a=p,") and calls.typst == 1 and #image_ids() == 0)
+    output = ""
+    vim.cmd("normal ++++")
+    assert(output:find("a=p,") and calls.typst == 1)
+    assert(vim.deep_equal(notebook_pages(130), ids))
+    assert(document == original and calls.typst == 2 and calls.pandoc == 3 and calls.mmdr == 1)
+    vim.cmd("normal 0")
+    assert(vim.fn.getline(1):find("100%%"))
+    notebook.cells[4].source = "changed on disk"
+    save()
+    output, failure = "", "mmdr"
+    vim.cmd("normal r")
+    released(ids)
+    assert(vim.fn.isdirectory(cache) == 0)
+    ids = notebook_pages(100)
+    assert(calls.mmdr == 2 and calls.pandoc == 6 and document:find("changed on disk"))
+    assert(formats["gfm+tex_math_dollars"]:find("Mermaid rendering failed"))
+    output, failure = "", "typst"
+    vim.cmd("normal +")
+    assert(vim.wait(5000, function()
+        return vim.fn.getline(1):find("typst:") and vim.fn.getline(1):find("error")
+    end))
+    released(ids)
+    assert(vim.fn.isdirectory(cache) == 0)
+    failure, output = nil, ""
+    notebook = {
+        worksheets = {
+            {
+                cells = {
+                    {
+                        cell_type = "code",
+                        input = "v3",
+                        outputs = {
+                            {
+                                output_type = "stream",
+                                name = "stdout",
+                                text = "first\n" .. ("line\n"):rep(405) .. "last",
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    }
+    save()
+    vim.cmd("normal r")
+    ids = notebook_pages(110)
+    assert(
+        document:find("v3") and document:find("first") and document:find("7 lines omitted") and document:find("last")
+    )
+    output, pending = "", "typst"
+    vim.cmd("normal +")
+    assert(vim.wait(3000, function()
+        return workdir == cache
+    end))
+    vim.cmd.bwipeout()
+    released(ids)
+    assert(vim.deep_equal(killed, { "sigterm" }) and vim.fn.isdirectory(workdir) == 0)
+    vim.fn.writefile({ "{oops" }, "docs/bad.ipynb")
+    vim.cmd.edit("docs/bad.ipynb")
+    assert(vim.fn.getline(1):find("Invalid JSON") and not vim.bo.modifiable)
+    vim.cmd.bwipeout()
     vim.system = system
 end
 

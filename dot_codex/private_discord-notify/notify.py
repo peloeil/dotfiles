@@ -67,7 +67,7 @@ def state_path(root: Path, session_id: str, turn_id: str) -> Path:
 def session_name(session_id: str) -> str:
     codex_dir = Path(os.environ.get("CODEX_HOME", "~/.codex")).expanduser()
     name = session_id
-    # ponytail: read Codex's local name cache; use thread/read if its format changes.
+    # Read Codex's local name cache; use thread/read if its format changes.
     try:
         with (codex_dir / "session_index.jsonl").open(encoding="utf-8") as stream:
             for line in stream:
@@ -197,7 +197,7 @@ def handle(mode: str, event: Mapping[str, object], root: Path = ROOT) -> None:
     prompt = messages[-1] if isinstance(messages, list) and messages else None
     if not isinstance(prompt, str) or not prompt.strip():
         prompt = "テキストなし"
-    # ponytail: one delivery attempt; add an outbox if retries become necessary.
+    # One delivery attempt; add an outbox if retries become necessary.
     message_id = send_notification(
         load_settings(),
         required_string(event, "cwd"),

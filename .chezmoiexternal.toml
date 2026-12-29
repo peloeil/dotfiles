@@ -29,3 +29,18 @@
     include = ["*/skills/imozuru/**"]
     exact = true
     refreshPeriod = "1h"
+
+[".gemini/config/plugins/pstack"]
+    type = "archive"
+    url = "https://github.com/backnotprop/pstack/archive/refs/heads/main.tar.gz"
+    stripComponents = 1
+    exact = true
+    refreshPeriod = "1h"
+
+[".agents/skills"]
+    type = "archive"
+    url = "https://github.com/backnotprop/pstack/archive/refs/heads/main.tar.gz"
+    stripComponents = 2
+    include = ["*/skills/**"]
+    exact = true
+    refreshPeriod = "1h"

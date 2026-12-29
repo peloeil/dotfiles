@@ -6,7 +6,7 @@
 ## 編集する場所と制約
 
 - このリポジトリ内のソースを編集する。配置先から調べるには `chezmoi source-path <target-path>` を使う。`dot_`、`private_`、`executable_`、`symlink_`、`.tmpl` は [chezmoi の属性](https://www.chezmoi.io/reference/source-state-attributes/)。`private_` は権限指定であり、暗号化ではない。
-- ルートの `AGENTS.md`、`README.md`、`tests/` は配布対象外。共通の AI 指示と自作スキルは `dot_config/opencode/AGENTS.md` と `dot_config/opencode/skills/` に置く。natural-japanese、yomiyasu、academic-pptx、imozuru は `.chezmoiexternal.toml` で上流の最新版を配置する。plugin 本体と更新は各ツールに任せ、導入元と一覧だけを管理する。Codex の指示はシンボリックリンク、Claude Code の指示はテンプレートから同じファイルを指し、Antigravity CLI は指示のシンボリックリンクとスキルディレクトリを指す `skills.json` でここを参照する。共通スキルはそれぞれのリンクで参照する。
+- ルートの `AGENTS.md`、`README.md`、`tests/` は配布対象外。共通の AI 指示と自作スキルは `dot_config/opencode/AGENTS.md` と `dot_config/opencode/skills/` に置く。natural-japanese、yomiyasu、academic-pptx、imozuru と pstack（`backnotprop/pstack`）は `.chezmoiexternal.toml` で上流の最新版を配置する。pstack は Antigravity 向けに `~/.gemini/config/plugins/pstack` へプラグイン全体を展開し、OpenCode / Codex 向けに `~/.agents/skills` へスキル群を展開する。Codex の指示はシンボリックリンク、Claude Code の指示はテンプレートから同じファイルを指し、Antigravity CLI は指示のシンボリックリンクとスキルディレクトリを指す `skills.json` でここを参照する。共通スキルはそれぞれのリンクで参照する。
 - ホームのパスはテンプレートでは `.chezmoi.homeDir`、シェルでは `$HOME` を使う。
 - `desktop` はデスクトップ環境の有無を表す真偽値。配布範囲は `.chezmoiignore`、OS パッケージは前提パッケージのスクリプト、`startx` は Bash のテンプレートに分岐がある。
 - ツールの追加先は原則 `dot_config/mise/config.toml.tmpl`。Codex CLI は standalone installer、Python 本体は uv で導入する。Codex の検出・実行には `~/.local/bin/codex` を使う。
